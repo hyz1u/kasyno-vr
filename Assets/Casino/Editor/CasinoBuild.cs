@@ -13,6 +13,7 @@ static class CasinoBuild
     public const string MaterialsFolder = "Assets/Casino/Materials";
     public const string FontPath = "Assets/Casino/Fonts/Casino Sans SDF.asset";
     public const float DoorWidth = 1.4f, DoorHeight = 2.3f, RoomHeight = 4f;
+    const float FrameThickness = 0.06f; // how far the gold door frame reaches into the opening
 
     // ---------------------------------------------------------------- rooms
 
@@ -114,9 +115,13 @@ static class CasinoBuild
         var frame = Group("Doorway", root);
         var gold = Mat("Slot_Trim");
         float fx = (r.DoorFaceX + r.CasinoFaceX) / 2f;
-        Box("Jamb_S", frame, new Vector3(fx, DoorHeight / 2f, r.GapMin - 0.04f), new Vector3(0.26f, DoorHeight, 0.08f), gold, false);
-        Box("Jamb_N", frame, new Vector3(fx, DoorHeight / 2f, r.GapMax + 0.04f), new Vector3(0.26f, DoorHeight, 0.08f), gold, false);
-        Box("Head", frame, new Vector3(fx, DoorHeight + 0.04f, r.doorZ), new Vector3(0.26f, 0.08f, DoorWidth + 0.16f), gold, false);
+        // The frame lines the inside of the opening and reaches a little into the wall, so none of its visible
+        // faces lies in the same plane as a wall face (that caused z-fighting under the lintel and on the jambs).
+        float jambT = FrameThickness + 0.01f;
+        Box("Jamb_S", frame, new Vector3(fx, DoorHeight / 2f, r.GapMin - 0.01f + jambT / 2f), new Vector3(0.26f, DoorHeight, jambT), gold, false);
+        Box("Jamb_N", frame, new Vector3(fx, DoorHeight / 2f, r.GapMax + 0.01f - jambT / 2f), new Vector3(0.26f, DoorHeight, jambT), gold, false);
+        Box("Head", frame, new Vector3(fx, DoorHeight - (FrameThickness - 0.01f) / 2f, r.doorZ),
+            new Vector3(0.26f, FrameThickness + 0.01f, DoorWidth + 0.02f), gold, false);
 
         var trims = Group("Wall Trim", root);
         foreach (var p in Profiles)
@@ -147,8 +152,8 @@ static class CasinoBuild
     {
         if (doorWall && p.y < DoorHeight)
         {
-            TrimRun(parent, p, a, new Vector3(a.x, 0, r.GapMin - 0.08f), inward);
-            TrimRun(parent, p, new Vector3(a.x, 0, r.GapMax + 0.08f), b, inward);
+            TrimRun(parent, p, a, new Vector3(a.x, 0, r.GapMin - 0.01f), inward);
+            TrimRun(parent, p, new Vector3(a.x, 0, r.GapMax + 0.01f), b, inward);
         }
         else TrimRun(parent, p, a, b, inward);
     }
@@ -251,9 +256,15 @@ static class CasinoBuild
     // ---------------------------------------------------------------- panels
 
     /// <summary>Transparent dark material for info panels, so they do not block the view.</summary>
-    public static Material GlassMaterial()
+    public static Material GlassMaterial() => GlassMaterial(false);
+
+    /// <summary>
+    /// <paramref name="dense"/>: a darker glass for text-heavy panels (rules, hand summary), so labels behind
+    /// them in the room do not show through the text.
+    /// </summary>
+    public static Material GlassMaterial(bool dense)
     {
-        string path = MaterialsFolder + "/Panel_Glass.mat";
+        string path = MaterialsFolder + (dense ? "/Panel_Glass_Dense.mat" : "/Panel_Glass.mat");
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (m != null) return m;
         m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
@@ -266,8 +277,10 @@ static class CasinoBuild
         m.SetFloat("_ZWrite", 0f);
         m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         m.SetOverrideTag("RenderType", "Transparent");
-        m.renderQueue = (int)RenderQueue.Transparent - 1; // drawn before the text in front of it
-        m.SetColor("_BaseColor", new Color(0.02f, 0.02f, 0.04f, 0.42f));
+        // Same queue as TextMeshPro, so panels and world-space labels are sorted by distance:
+        // a name tag behind a panel is drawn first and does not show through the glass.
+        m.renderQueue = (int)RenderQueue.Transparent;
+        m.SetColor("_BaseColor", new Color(0.02f, 0.02f, 0.04f, dense ? 0.85f : 0.42f));
         AssetDatabase.CreateAsset(m, path);
         return m;
     }
@@ -304,7 +317,7 @@ static class CasinoBuild
         Object.DestroyImmediate(bg.GetComponent<Collider>());
         bg.transform.SetParent(root.transform, false);
         bg.transform.localScale = new Vector3(size.x, size.y, 1f);
-        bg.GetComponent<Renderer>().sharedMaterial = GlassMaterial();
+        bg.GetComponent<Renderer>().sharedMaterial = GlassMaterial(closeWithX); // text-heavy closable panels get the denser glass
         bg.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
 
         var label = Text("Label", root.transform, new Vector3(0f, 0f, -0.003f), Quaternion.identity, size - new Vector2(0.04f, 0.03f),
@@ -330,6 +343,10 @@ static class CasinoBuild
     public static FloatingPanel RulesPanel() =>
         Panel("Rules Panel", new Vector2(0.8f, 0.66f), 0.9f, -0.05f, true, TextAlignmentOptions.TopLeft, 0.5f);
 
+    /// <summary>Panel for the poker end-of-hand summary, closed with X or after a timeout.</summary>
+    public static FloatingPanel ResultPanel() =>
+        Panel("Result Panel", new Vector2(0.78f, 0.62f), 0.9f, -0.05f, true, TextAlignmentOptions.TopLeft, 0.42f);
+
     /// <summary>Wall-mounted glass board with a thin gold frame and a text label.</summary>
     public static TMP_Text WallBoard(string name, Transform parent, Vector3 localCenter, Vector2 size, string title)
     {
@@ -353,6 +370,110 @@ static class CasinoBuild
         label.enableAutoSizing = true;
         label.fontSizeMin = 0.2f;
         return label;
+    }
+
+    // ---------------------------------------------------------------- people
+
+    public const string PeopleMaterials = "Assets/Casino/Materials/People";
+
+    /// <summary>Colours of a simple person.</summary>
+    public struct Look
+    {
+        public Color skin, hair, shirt, pants, shoes;
+        public bool bartender; // white shirt with a black vest and a red bow tie
+
+        public Look(Color skin, Color hair, Color shirt, Color pants, Color shoes, bool bartender = false)
+        {
+            this.skin = skin; this.hair = hair; this.shirt = shirt; this.pants = pants; this.shoes = shoes; this.bartender = bartender;
+        }
+    }
+
+    /// <summary>
+    /// A plain low-poly person built from primitives, facing local +Z with the feet at y = 0.
+    /// Seated people sit on a 0.48 m high seat centred on the origin, with the hands resting forward on a table.
+    /// The head is a separate "Head" transform so <see cref="NpcIdle"/> can turn it.
+    /// </summary>
+    public static Transform Person(Transform parent, string name, Vector3 localPos, Quaternion localRot, Look look, bool seated)
+    {
+        var root = Group(name, parent);
+        root.localPosition = localPos;
+        root.localRotation = localRot;
+
+        Material M(Color c, float smooth = 0.3f) =>
+            ColorMaterial(PeopleMaterials, "Person_" + ColorUtility.ToHtmlStringRGB(c), c, smooth);
+        var skin = M(look.skin, 0.35f);
+        var shirt = M(look.shirt);
+        var pants = M(look.pants);
+        var shoes = M(look.shoes, 0.6f);
+        var dark = M(new Color(0.08f, 0.06f, 0.06f), 0.6f);
+
+        float torsoY, headY, z = seated ? -0.02f : 0f;
+        foreach (float s in new[] { -1f, 1f })
+        {
+            if (seated)
+            {
+                Part("Thigh", root, PrimitiveType.Capsule, new Vector3(s * 0.1f, 0.55f, 0.15f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.15f, 0.22f, 0.15f), pants);
+                Part("Shin", root, PrimitiveType.Capsule, new Vector3(s * 0.1f, 0.29f, 0.36f), Quaternion.identity, new Vector3(0.13f, 0.25f, 0.13f), pants);
+                Part("Shoe", root, PrimitiveType.Cube, new Vector3(s * 0.1f, 0.04f, 0.42f), Quaternion.identity, new Vector3(0.12f, 0.08f, 0.26f), shoes);
+                // Forearms resting forward on the table edge.
+                Part("Upper Arm", root, PrimitiveType.Capsule, new Vector3(s * 0.24f, 0.97f, 0.03f), Quaternion.Euler(20f, 0f, 0f), new Vector3(0.1f, 0.16f, 0.1f), shirt);
+                Part("Forearm", root, PrimitiveType.Capsule, new Vector3(s * 0.21f, 0.85f, 0.2f), Quaternion.Euler(80f, 0f, s * -10f), new Vector3(0.09f, 0.15f, 0.09f), shirt);
+                Part("Hand", root, PrimitiveType.Sphere, new Vector3(s * 0.18f, 0.84f, 0.36f), Quaternion.identity, Vector3.one * 0.085f, skin);
+            }
+            else
+            {
+                Part("Leg", root, PrimitiveType.Capsule, new Vector3(s * 0.1f, 0.45f, 0f), Quaternion.identity, new Vector3(0.15f, 0.42f, 0.15f), pants);
+                Part("Shoe", root, PrimitiveType.Cube, new Vector3(s * 0.1f, 0.04f, 0.04f), Quaternion.identity, new Vector3(0.12f, 0.08f, 0.26f), shoes);
+                Part("Arm", root, PrimitiveType.Capsule, new Vector3(s * 0.25f, 1.15f, 0f), Quaternion.Euler(0f, 0f, s * 6f), new Vector3(0.1f, 0.3f, 0.1f), shirt);
+                Part("Hand", root, PrimitiveType.Sphere, new Vector3(s * 0.28f, 0.84f, 0f), Quaternion.identity, Vector3.one * 0.09f, skin);
+            }
+        }
+
+        if (seated)
+        {
+            Part("Hips", root, PrimitiveType.Cube, new Vector3(0f, 0.56f, z), Quaternion.identity, new Vector3(0.34f, 0.14f, 0.24f), pants);
+            torsoY = 0.88f; headY = 1.33f;
+        }
+        else
+        {
+            Part("Hips", root, PrimitiveType.Cube, new Vector3(0f, 0.88f, z), Quaternion.identity, new Vector3(0.34f, 0.16f, 0.2f), pants);
+            torsoY = 1.2f; headY = 1.65f;
+        }
+        Part("Torso", root, PrimitiveType.Capsule, new Vector3(0f, torsoY, z), Quaternion.identity, new Vector3(0.38f, 0.3f, 0.23f), shirt);
+        Part("Neck", root, PrimitiveType.Cylinder, new Vector3(0f, torsoY + 0.32f, z), Quaternion.identity, new Vector3(0.1f, 0.05f, 0.1f), skin);
+        if (look.bartender)
+        {
+            Part("Vest", root, PrimitiveType.Cube, new Vector3(0f, torsoY, z + 0.05f), Quaternion.identity, new Vector3(0.31f, 0.42f, 0.15f), M(new Color(0.06f, 0.06f, 0.07f), 0.5f));
+            Part("Bow Tie", root, PrimitiveType.Cube, new Vector3(0f, torsoY + 0.27f, z + 0.115f), Quaternion.identity, new Vector3(0.08f, 0.035f, 0.02f), M(new Color(0.7f, 0.05f, 0.08f), 0.5f));
+        }
+
+        var head = Group("Head", root);
+        head.localPosition = new Vector3(0f, headY, z);
+        Part("Skull", head, PrimitiveType.Sphere, Vector3.zero, Quaternion.identity, new Vector3(0.2f, 0.24f, 0.22f), skin);
+        Part("Hair", head, PrimitiveType.Sphere, new Vector3(0f, 0.05f, -0.03f), Quaternion.identity, new Vector3(0.215f, 0.17f, 0.215f), M(look.hair, 0.2f));
+        Part("Nose", head, PrimitiveType.Sphere, new Vector3(0f, -0.01f, 0.11f), Quaternion.identity, new Vector3(0.03f, 0.045f, 0.035f), skin);
+        Part("Mouth", head, PrimitiveType.Cube, new Vector3(0f, -0.062f, 0.098f), Quaternion.identity, new Vector3(0.05f, 0.008f, 0.01f), M(new Color(0.45f, 0.12f, 0.12f)));
+        foreach (float s in new[] { -1f, 1f })
+            Part("Eye", head, PrimitiveType.Sphere, new Vector3(s * 0.045f, 0.02f, 0.094f), Quaternion.identity, Vector3.one * 0.028f, dark);
+
+        var idle = root.gameObject.AddComponent<NpcIdle>();
+        var so = new SerializedObject(idle);
+        so.FindProperty("head").objectReferenceValue = head;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        return root;
+    }
+
+    static GameObject Part(string name, Transform parent, PrimitiveType type, Vector3 pos, Quaternion rot, Vector3 scale, Material mat)
+    {
+        var go = GameObject.CreatePrimitive(type);
+        go.name = name;
+        Object.DestroyImmediate(go.GetComponent<Collider>());
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = pos;
+        go.transform.localRotation = rot;
+        go.transform.localScale = scale;
+        go.GetComponent<Renderer>().sharedMaterial = mat;
+        return go;
     }
 
     // ---------------------------------------------------------------- primitives

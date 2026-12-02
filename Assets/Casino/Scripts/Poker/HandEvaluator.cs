@@ -65,10 +65,23 @@ public static class HandEvaluator
     /// Best score for a player. Texas Hold'em: any five of hole + board.
     /// Omaha: exactly two hole cards and exactly three board cards. Needs at least 3 board cards.
     /// </summary>
-    public static int Best(bool omaha, IList<Card> hole, IList<Card> board)
+    public static int Best(bool omaha, IList<Card> hole, IList<Card> board) => Best(omaha, hole, board, null);
+
+    /// <summary>As <see cref="Best(bool, IList{Card}, IList{Card})"/>, also filling <paramref name="bestFive"/> with the cards that make the hand.</summary>
+    public static int Best(bool omaha, IList<Card> hole, IList<Card> board, List<Card> bestFive)
     {
         int best = -1;
         var hand = new Card[5];
+        void Consider()
+        {
+            int score = Evaluate5(hand);
+            if (score <= best) return;
+            best = score;
+            if (bestFive == null) return;
+            bestFive.Clear();
+            bestFive.AddRange(hand);
+        }
+
         if (omaha)
         {
             foreach (var h in Combinations(hole.Count, 2))
@@ -76,7 +89,7 @@ public static class HandEvaluator
             {
                 hand[0] = hole[h[0]]; hand[1] = hole[h[1]];
                 hand[2] = board[b[0]]; hand[3] = board[b[1]]; hand[4] = board[b[2]];
-                best = System.Math.Max(best, Evaluate5(hand));
+                Consider();
             }
         }
         else
@@ -85,10 +98,78 @@ public static class HandEvaluator
             foreach (var idx in Combinations(all.Count, 5))
             {
                 for (int i = 0; i < 5; i++) hand[i] = all[idx[i]];
-                best = System.Math.Max(best, Evaluate5(hand));
+                Consider();
             }
         }
         return best;
+    }
+
+    // ------------------------------------------------------------ Polish descriptions
+
+    // Indexed by rank (2..14).
+    static readonly string[] Singular = { "", "", "dwójka", "trójka", "czwórka", "piątka", "szóstka", "siódemka", "ósemka", "dziewiątka", "dziesiątka", "walet", "dama", "król", "as" };
+    static readonly string[] Plural = { "", "", "dwójki", "trójki", "czwórki", "piątki", "szóstki", "siódemki", "ósemki", "dziewiątki", "dziesiątki", "walety", "damy", "króle", "asy" };
+    static readonly string[] SuitNames = { "pik", "kier", "karo", "trefl" };
+
+    static int TieRank(int score, int i) => (score >> (16 - 4 * i)) & 0xF;
+    static bool Masculine(int rank) => rank == 11 || rank == 13 || rank == 14; // walet, król, as
+    static string Two(int rank) => (Masculine(rank) ? "dwa " : "dwie ") + Plural[rank];
+
+    /// <summary>
+    /// Short description of the hand, e.g. "Full: trzy damy i dwie siódemki" or "Strit: od piątki do dziewiątki".
+    /// <paramref name="bestFive"/> (optional) names the suit of a flush.
+    /// </summary>
+    public static string Describe(int score, IList<Card> bestFive = null)
+    {
+        int a = TieRank(score, 0), b = TieRank(score, 1);
+        string suit = bestFive != null && bestFive.Count > 0 ? " " + SuitNames[bestFive[0].suit] : "";
+        switch (Category(score))
+        {
+            case StraightFlush:
+                return a == 14
+                    ? "Poker królewski: od dziesiątki do asa w jednym kolorze" + suit
+                    : "Poker: strit w jednym kolorze" + suit + ", od " + Genitive(a == 5 ? 14 : a - 4) + " do " + Genitive(a);
+            case Quads: return "Kareta: cztery " + Plural[a];
+            case FullHouse: return "Full: trzy " + Plural[a] + " i " + Two(b);
+            case Flush: return "Kolor" + suit + ": pięć kart w jednym kolorze, najwyższa " + Singular[a];
+            case Straight: return "Strit: pięć kolejnych kart, od " + Genitive(a == 5 ? 14 : a - 4) + " do " + Genitive(a);
+            case Trips: return "Trójka: trzy " + Plural[a];
+            case TwoPair: return "Dwie pary: " + Two(a) + " i " + Two(b);
+            case Pair: return "Para: " + Two(a);
+            default: return "Wysoka karta: " + Singular[a];
+        }
+    }
+
+    // "od dziesiątki do asa", "od piątki do dziewiątki"
+    static string Genitive(int rank)
+    {
+        switch (rank)
+        {
+            case 11: return "waleta";
+            case 12: return "damy";
+            case 13: return "króla";
+            case 14: return "asa";
+            default: return Singular[rank].Substring(0, Singular[rank].Length - 1) + "i"; // dwójka -> dwójki
+        }
+    }
+
+    /// <summary>Why <paramref name="winner"/> beats <paramref name="loser"/>, in a few words.</summary>
+    public static string WhyBetter(int winner, int loser)
+    {
+        int cw = Category(winner), cl = Category(loser);
+        if (winner == loser) return "Takie same układy – pula zostaje podzielona.";
+        if (cw != cl) return CategoryNames[cw] + " bije " + CategoryNames[cl].ToLower() + " (silniejszy układ).";
+        // Same kind of hand: the first differing tie-break rank decides.
+        for (int i = 0; i < 5; i++)
+        {
+            int w = TieRank(winner, i), l = TieRank(loser, i);
+            if (w == l) continue;
+            bool kicker = (cw == Pair && i >= 1) || (cw == TwoPair && i >= 2) || (cw == Trips && i >= 1) || (cw == Quads && i >= 1) || cw == HighCard || cw == Flush;
+            return "Oba układy to " + CategoryNames[cw].ToLower() + ". " +
+                   (kicker ? "Zdecydowała wyższa dodatkowa karta (kicker): " : "Zdecydowała wyższa karta w układzie: ") +
+                   Singular[w] + " (przeciw: " + Singular[l] + ").";
+        }
+        return "";
     }
 
     static IEnumerable<int[]> Combinations(int n, int k)

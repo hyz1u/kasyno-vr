@@ -17,13 +17,18 @@ public class PokerTable : MonoBehaviour
     public enum Variant { TexasHoldem, OmahaHoldem }
 
     [SerializeField] Variant variant;
-    [SerializeField] string[] botNames = { "Bot Ania", "Bot Bartek", "Bot Celina" };
+    [SerializeField] string[] botNames = { "Dominik", "Kacper", "Mateusz" };
 
     [Header("Rules")]
     [SerializeField] int smallBlind = 5;
     [SerializeField] int bigBlind = 10;
     [SerializeField] int maxBetsPerRound = 4;
-    [SerializeField] int botStartingStack = 1000;
+    [Tooltip("Bots sit down with roughly as many tokens as the player has (this much more or less, at random).")]
+    [Range(0f, 0.5f)] [SerializeField] float botStackSpread = 0.2f;
+    [Tooltip("Smallest bot stack, in big blinds.")]
+    [SerializeField] int minBotStackBlinds = 5;
+    [Tooltip("Walking this far from the table ends the session; the bots get new stacks next time.")]
+    [SerializeField] float leaveDistance = 3f;
     [SerializeField] float botThinkTime = 0.9f;
     [SerializeField] float dealDelay = 0.35f;
 
@@ -52,6 +57,9 @@ public class PokerTable : MonoBehaviour
     [SerializeField] TMP_Text raiseButtonLabel;
     [SerializeField] FloatingPanel popup;
     [SerializeField] FloatingPanel rulesPanel;
+    [Tooltip("Larger panel for the end-of-hand summary (closed with X or after a while); falls back to the pop-up.")]
+    [SerializeField] FloatingPanel resultPanel;
+    [SerializeField] float resultSeconds = 15f;
     [Tooltip("Headset camera; falls back to Camera.main.")]
     [SerializeField] Transform head;
 
@@ -76,6 +84,7 @@ public class PokerTable : MonoBehaviour
     int dealer = -1;
     int pot, currentBet, betsThisRound, street;
     bool handRunning, awaitingPlayer, showingRules;
+    bool sessionActive; // the player has dealt at least one hand since walking up to the table
     PokerMove? playerMove;
     Seat toAct;
 
@@ -93,7 +102,7 @@ public class PokerTable : MonoBehaviour
         seats = new Seat[1 + botNames.Length];
         seats[0] = new Seat { name = "Ty", human = true, cardAnchor = playerCards };
         for (int i = 0; i < botNames.Length; i++)
-            seats[i + 1] = new Seat { name = botNames[i], botStack = botStartingStack, cardAnchor = botCards[i] };
+            seats[i + 1] = new Seat { name = botNames[i], cardAnchor = botCards[i] };
 
         if (dealerButton != null) dealerButton.gameObject.SetActive(false);
         SetStatus("Naciśnij ROZDAJ, aby zacząć.\n<size=80%>Ciemne " + smallBlind + "/" + bigBlind + " żet.</size>");
@@ -114,12 +123,30 @@ public class PokerTable : MonoBehaviour
 
     void Update()
     {
-        // First visit to this variant: explain the rules.
-        if (head == null || playerSpot == null || rulesPanel == null || showingRules) return;
-        if (PlayerPrefs.GetInt(RulesKey, 0) == 1 || rulesPanel.IsVisible) return;
+        if (head == null || playerSpot == null) return;
         Vector3 d = head.position - playerSpot.position;
         d.y = 0f;
-        if (d.sqrMagnitude < rulesDistance * rulesDistance) ShowRules();
+        float sqr = d.sqrMagnitude;
+
+        // Leaving the table ends the session: the bots' stacks are hidden and re-dealt next time.
+        if (sessionActive && !handRunning && sqr > leaveDistance * leaveDistance)
+        {
+            sessionActive = false;
+            foreach (var s in seats) { s.lastAction = ""; s.folded = false; }
+            RefreshLabels();
+        }
+
+        // First visit to this variant: explain the rules.
+        if (rulesPanel == null || showingRules || rulesPanel.IsVisible || PlayerPrefs.GetInt(RulesKey, 0) == 1) return;
+        if (sqr < rulesDistance * rulesDistance) ShowRules();
+    }
+
+    /// <summary>About as many tokens as the player has now, so the bots cannot simply outlast a short stack.</summary>
+    int SimilarStack()
+    {
+        int baseline = Mathf.Max(TokenManager.Tokens, bigBlind * minBotStackBlinds);
+        int stack = Mathf.RoundToInt(baseline * Random.Range(1f - botStackSpread, 1f + botStackSpread) / smallBlind) * smallBlind;
+        return Mathf.Max(stack, bigBlind * 2);
     }
 
     // ------------------------------------------------------------ buttons
@@ -168,15 +195,19 @@ public class PokerTable : MonoBehaviour
         handRunning = true;
 
         ClearTable();
+        bool newSession = !sessionActive;
+        sessionActive = true;
         foreach (var s in seats)
         {
             s.hole.Clear();
             s.folded = s.allIn = s.acted = false;
             s.roundBet = s.totalBet = 0;
             s.lastAction = "";
-            if (!s.human && s.botStack < bigBlind)
+            if (s.human) continue;
+            if (newSession) s.botStack = SimilarStack();
+            else if (s.botStack < bigBlind)
             {
-                s.botStack = botStartingStack;
+                s.botStack = SimilarStack();
                 s.lastAction = "Dokupił żetony";
             }
         }
@@ -365,25 +396,67 @@ public class PokerTable : MonoBehaviour
                 prev = level;
             }
 
-            var sb = new StringBuilder();
-            foreach (var kv in won.Where(kv => kv.Value > 0))
-            {
-                Win(kv.Key, kv.Value);
-                if (kv.Key.human) sb.Insert(0, "Wygrywasz <color=#FFD24A>" + kv.Value + " żet.</color>!\n<size=80%>" + HandEvaluator.Name(scores[kv.Key]) + "</size>\n");
-                else sb.Append("<size=80%>").Append(kv.Key.name).Append(": +").Append(kv.Value).Append(" (")
-                       .Append(HandEvaluator.Name(scores[kv.Key])).Append(")</size>\n");
-            }
-            if (won[player] == 0 && !player.folded)
-                sb.Insert(0, "Przegrywasz to rozdanie.\n<size=80%>Twój układ: " + HandEvaluator.Name(scores[player]) + "</size>\n");
-            headline = sb.ToString().TrimEnd();
+            foreach (var kv in won) Win(kv.Key, kv.Value);
+            pot = 0;
+            ShowSummary(contenders, scores, won);
+            SetStatus("Koniec rozdania.\n<size=80%>Naciśnij ROZDAJ, aby zagrać dalej.</size>");
+            yield break;
         }
 
         pot = 0;
         int net = TokenManager.Tokens - playerBefore - player.totalBet;
-        if (!player.folded || contenders.Contains(player)) Popup(headline, 5f);
+        if (!player.folded) Popup(headline, 5f);
         else Popup(headline + "\n<size=80%>Spasowałeś (" + (net >= 0 ? "+" : "") + net + " żet.)</size>", 4f);
         SetStatus("Koniec rozdania.\n<size=80%>Naciśnij ROZDAJ, aby zagrać dalej.</size>");
     }
+
+    /// <summary>
+    /// End-of-hand summary: the board, every hand that reached the showdown (best five cards and what they make),
+    /// who won what, and why the winning hand was better.
+    /// </summary>
+    void ShowSummary(List<Seat> contenders, Dictionary<Seat, int> scores, Dictionary<Seat, int> won)
+    {
+        var player = seats[0];
+        var sb = new StringBuilder();
+        sb.Append("<b><color=#FFD24A>WYNIK ROZDANIA - ").Append(VariantName.ToUpper()).Append("</color></b>\n");
+        sb.Append("<size=85%>Karty na stole: ").Append(CardsText(board)).Append("</size>\n\n");
+
+        if (won[player] > 0) sb.Append("<b>Wygrywasz <color=#FFD24A>").Append(won[player]).Append(" żet.</color>!</b>\n\n");
+        else if (player.folded) sb.Append("<b>Spasowałeś</b> - rozdanie rozstrzygnęło się bez ciebie.\n\n");
+        else sb.Append("<b>Przegrywasz to rozdanie.</b>\n\n");
+
+        var best = new List<Card>();
+        foreach (var s in contenders.OrderByDescending(c => scores[c]))
+        {
+            HandEvaluator.Best(Omaha, s.hole, board, best);
+            sb.Append("<b>").Append(s.human ? "<color=#7CFC7C>Ty</color>" : s.name).Append("</b>");
+            if (won[s] > 0) sb.Append("  <color=#FFD24A>+").Append(won[s]).Append(" żet.</color>");
+            sb.Append("\n<size=90%>").Append(HandEvaluator.Describe(scores[s], best)).Append("</size>\n");
+            sb.Append("<size=80%><color=#B0B0B0>układ z kart:</color> ").Append(CardsText(OrderForDisplay(best)))
+              .Append("   <color=#B0B0B0>w ręce:</color> ").Append(CardsText(s.hole)).Append("</size>\n");
+        }
+        foreach (var s in seats.Where(s => s.folded))
+            sb.Append("<size=80%><color=#888888>").Append(s.human ? "Ty: spasowałeś" : s.name + ": spasował").Append("</color></size>\n");
+
+        // Why the best hand won: compare it with the best hand that lost.
+        int top = contenders.Max(s => scores[s]);
+        var losers = contenders.Where(s => scores[s] < top).ToList();
+        string why = losers.Count == 0
+            ? HandEvaluator.WhyBetter(top, top)
+            : HandEvaluator.WhyBetter(top, losers.Max(s => scores[s]));
+        sb.Append("\n<i>").Append(why).Append("</i>");
+        if (Omaha) sb.Append("\n<size=75%><color=#B0B0B0>W Omaha układ to zawsze dokładnie 2 karty z ręki i 3 ze stołu.</color></size>");
+
+        if (resultPanel != null) resultPanel.Show(sb.ToString(), resultSeconds);
+        else Popup(sb.ToString(), resultSeconds);
+    }
+
+    // Groups first (pairs, trips...), then by rank, so "Q Q Q 7 7" reads naturally.
+    static List<Card> OrderForDisplay(List<Card> cards) =>
+        cards.OrderByDescending(c => cards.Count(o => o.rank == c.rank)).ThenByDescending(c => c.rank).ToList();
+
+    static string CardsText(IEnumerable<Card> cards) =>
+        string.Join(" ", cards.Select(c => (c.IsRed ? "<color=#FF6A5A>" : "<color=#FFFFFF>") + c + "</color>"));
 
     // ------------------------------------------------------------ chips
 
@@ -506,8 +579,11 @@ public class PokerTable : MonoBehaviour
             var s = seats[i + 1];
             if (botLabels[i] == null) continue;
             string color = s.folded ? "#888888" : s == toAct ? "#FFD24A" : "#FFFFFF";
-            botLabels[i].text = "<color=" + color + ">" + s.name + "</color>\n<color=#FFD24A>" + s.botStack +
-                                " żet.</color>" + (string.IsNullOrEmpty(s.lastAction) ? "" : "\n<size=80%>" + s.lastAction + "</size>");
+            string text = "<color=" + color + ">" + s.name + "</color>";
+            // Chip counts only appear once the player has sat down and dealt.
+            if (sessionActive) text += "\n<color=#FFD24A>" + s.botStack + " żet.</color>";
+            if (!string.IsNullOrEmpty(s.lastAction)) text += "\n<size=80%>" + s.lastAction + "</size>";
+            botLabels[i].text = text;
         }
         if (potLabel != null)
             potLabel.text = VariantName + "\n<color=#FFD24A>Pula: " + pot + " żet.</color>" +

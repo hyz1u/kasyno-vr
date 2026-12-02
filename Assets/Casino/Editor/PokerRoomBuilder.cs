@@ -24,7 +24,13 @@ static class PokerRoomBuilder
     // Seats go clockwise seen from above (to the player's left first), as play does.
     static readonly Vector3[] BotSeats = { new Vector3(-1.45f, 0f, 0.05f), new Vector3(0f, 0f, 1.05f), new Vector3(1.45f, 0f, 0.05f) };
     static readonly Vector3[] BotCards = { new Vector3(-0.8f, Surface, 0.08f), new Vector3(0f, Surface, 0.52f), new Vector3(0.8f, Surface, 0.08f) };
-    static readonly string[] BotBodies = { "Deco_Velvet", "Kitchen_MugBlue", "Exchange_ButtonGreen" };
+    static readonly string[] BotNames = { "Dominik", "Kacper", "Mateusz" };
+    static readonly Look[] BotLooks =
+    {
+        new Look(new Color(0.93f, 0.76f, 0.64f), new Color(0.25f, 0.15f, 0.08f), new Color(0.15f, 0.3f, 0.65f), new Color(0.12f, 0.12f, 0.16f), new Color(0.1f, 0.07f, 0.05f)),
+        new Look(new Color(0.87f, 0.68f, 0.55f), new Color(0.07f, 0.06f, 0.05f), new Color(0.2f, 0.5f, 0.25f), new Color(0.3f, 0.25f, 0.2f), new Color(0.05f, 0.05f, 0.05f)),
+        new Look(new Color(0.95f, 0.8f, 0.7f), new Color(0.75f, 0.6f, 0.3f), new Color(0.65f, 0.12f, 0.15f), new Color(0.15f, 0.18f, 0.3f), new Color(0.35f, 0.2f, 0.1f)),
+    };
 
     [MenuItem("Casino/Zbuduj pokój z pokerem")]
     static void BuildMenu() => Build(false);
@@ -70,8 +76,9 @@ static class PokerRoomBuilder
 
         var popup = InfoPopup();
         var rules = RulesPanel();
-        BuildTable(root, "Texas Hold'em Table", texas, 0f, PokerTable.Variant.TexasHoldem, popup, rules);
-        BuildTable(root, "Omaha Hold'em Table", omaha, 180f, PokerTable.Variant.OmahaHoldem, popup, rules);
+        var results = ResultPanel();
+        BuildTable(root, "Texas Hold'em Table", texas, 0f, PokerTable.Variant.TexasHoldem, popup, rules, results);
+        BuildTable(root, "Omaha Hold'em Table", omaha, 180f, PokerTable.Variant.OmahaHoldem, popup, rules, results);
 
         DoorSign(Room, "Poker Sign", "POKER");
 
@@ -103,7 +110,7 @@ static class PokerRoomBuilder
     }
 
     static void BuildTable(Transform root, string name, Vector3 center, float rotY, PokerTable.Variant variant,
-                           FloatingPanel popup, FloatingPanel rules)
+                           FloatingPanel popup, FloatingPanel rules, FloatingPanel results)
     {
         var t = Group(name, root);
         t.position = center;
@@ -158,10 +165,10 @@ static class PokerRoomBuilder
 
         // Bots.
         var botLabels = new TMP_Text[BotSeats.Length];
-        string[] names = { "Bot Ania", "Bot Bartek", "Bot Celina" };
+        string[] names = BotNames;
         Vector3 eye = PlayerSpot + Vector3.up * 1.6f;
         for (int i = 0; i < BotSeats.Length; i++)
-            botLabels[i] = BuildBot(t, names[i], BotSeats[i], Mat(BotBodies[i]), eye);
+            botLabels[i] = BuildBot(t, names[i], BotSeats[i], BotLooks[i], eye);
 
         // Buttons along the player's edge.
         var comp = t.gameObject.AddComponent<PokerTable>();
@@ -198,6 +205,7 @@ static class PokerRoomBuilder
         so.FindProperty("raiseButtonLabel").objectReferenceValue = raiseLabel;
         so.FindProperty("popup").objectReferenceValue = popup;
         so.FindProperty("rulesPanel").objectReferenceValue = rules;
+        so.FindProperty("resultPanel").objectReferenceValue = results;
         var botCardsProp = so.FindProperty("botCards");
         botCardsProp.arraySize = botCardAnchors.Length;
         for (int i = 0; i < botCardAnchors.Length; i++) botCardsProp.GetArrayElementAtIndex(i).objectReferenceValue = botCardAnchors[i];
@@ -207,8 +215,8 @@ static class PokerRoomBuilder
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 
-    /// <summary>A chair with a simple robot on it and a name tag turned towards the player.</summary>
-    static TMP_Text BuildBot(Transform table, string name, Vector3 seat, Material bodyMat, Vector3 playerEye)
+    /// <summary>A chair with a seated person on it and a name tag turned towards the player.</summary>
+    static TMP_Text BuildBot(Transform table, string name, Vector3 seat, Look look, Vector3 playerEye)
     {
         var bot = Group(name, table);
         bot.localPosition = seat;
@@ -222,16 +230,7 @@ static class PokerRoomBuilder
             foreach (var z in new[] { -0.19f, 0.19f })
                 Box("Leg", bot, new Vector3(x, 0.21f, z), new Vector3(0.04f, 0.42f, 0.04f), wood, false, true);
 
-        var capsule = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        capsule.name = "Body";
-        Object.DestroyImmediate(capsule.GetComponent<Collider>());
-        capsule.transform.SetParent(bot, false);
-        capsule.transform.localPosition = new Vector3(0f, 0.82f, 0f);
-        capsule.transform.localScale = new Vector3(0.36f, 0.3f, 0.28f);
-        capsule.GetComponent<Renderer>().sharedMaterial = bodyMat;
-        Sphere("Head", bot, new Vector3(0f, 1.3f, 0f), Vector3.one * 0.22f, Mat("Slot_Chrome"));
-        Sphere("Eye", bot, new Vector3(-0.05f, 1.32f, 0.1f), Vector3.one * 0.035f, Mat("Deco_NeonCyan"));
-        Sphere("Eye", bot, new Vector3(0.05f, 1.32f, 0.1f), Vector3.one * 0.035f, Mat("Deco_NeonCyan"));
+        Person(bot, "Person", Vector3.zero, Quaternion.identity, look, seated: true);
 
         // Name tag above the head, facing the player (text faces its local -Z).
         Vector3 tagPos = seat + Vector3.up * 1.68f;

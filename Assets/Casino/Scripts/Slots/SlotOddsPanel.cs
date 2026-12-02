@@ -25,7 +25,7 @@ public class SlotOddsPanel : MonoBehaviour
         if (label == null) label = GetComponentInChildren<TMP_Text>(true);
         if (head == null && Camera.main != null) head = Camera.main.transform;
         if (anchor == null) anchor = transform.parent;
-        machines = FindObjectsByType<SlotMachine>(FindObjectsSortMode.None);
+        machines = FindObjectsByType<SlotMachine>();
         SetVisible(false);
     }
 

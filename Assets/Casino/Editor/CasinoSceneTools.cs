@@ -57,9 +57,9 @@ static class CasinoSceneTools
     [MenuItem("Casino/Dodaj tabelkę szans (lewa ręka)")]
     static void AddOddsPanel()
     {
-        var wallet = Object.FindFirstObjectByType<WristWallet>(FindObjectsInactive.Include);
+        var wallet = Object.FindAnyObjectByType<WristWallet>(FindObjectsInactive.Include);
         if (wallet == null) { Debug.LogError("[Casino] Brak WristWallet w scenie - nie wiem, gdzie jest lewa ręka."); return; }
-        if (Object.FindFirstObjectByType<SlotOddsPanel>(FindObjectsInactive.Include) != null)
+        if (Object.FindAnyObjectByType<SlotOddsPanel>(FindObjectsInactive.Include) != null)
         { Debug.LogWarning("[Casino] Tabelka szans już jest w scenie."); return; }
 
         var walletData = new SerializedObject(wallet);
