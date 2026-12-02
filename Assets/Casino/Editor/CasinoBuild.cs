@@ -1,0 +1,473 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEditor;
+using UnityEditor.Events;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.Rendering;
+using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
+
+/// <summary>Shared building blocks for the room builders (walls, trims, doorways, text, panels).</summary>
+static class CasinoBuild
+{
+    public const string MaterialsFolder = "Assets/Casino/Materials";
+    public const string FontPath = "Assets/Casino/Fonts/Casino Sans SDF.asset";
+    public const float DoorWidth = 1.4f, DoorHeight = 2.3f, RoomHeight = 4f;
+
+    // ---------------------------------------------------------------- rooms
+
+    /// <summary>Interior of a side room. The doorway is in the casino wall on the room's east or west side.</summary>
+    public struct RoomSpec
+    {
+        public float xMin, xMax, zMin, zMax, doorZ;
+        public bool doorOnEast;
+
+        public float DoorFaceX => doorOnEast ? xMax : xMin;                     // room side of the casino wall
+        public float CasinoFaceX => doorOnEast ? xMax + 0.2f : xMin - 0.2f;     // casino side of the casino wall
+        public float GapMin => doorZ - DoorWidth / 2f;
+        public float GapMax => doorZ + DoorWidth / 2f;
+        public float CenterX => (xMin + xMax) / 2f;
+        public float CenterZ => (zMin + zMax) / 2f;
+    }
+
+    /// <summary>
+    /// Splits a casino wall (e.g. "Casino Room/Wall_West") around a doorway, gaps the trim strips along it and
+    /// removes the wall sconce in the way. Does nothing when the doorway was already cut.
+    /// </summary>
+    public static void CutDoorway(string wallPath, float doorZ)
+    {
+        var wallGo = GameObject.Find(wallPath);
+        if (wallGo == null) return; // already split into _North/_South/_Lintel
+        var wall = wallGo.transform;
+        string baseName = wall.name;
+        float gapMin = doorZ - DoorWidth / 2f, gapMax = doorZ + DoorWidth / 2f;
+        float half = wall.localScale.z / 2f;
+        float zMin = wall.position.z - half, zMax = wall.position.z + half;
+
+        SetSpanZ(Duplicate(wall, baseName + "_South"), zMin, gapMin);
+        var lintel = Duplicate(wall, baseName + "_Lintel");
+        SetSpanZ(lintel, gapMin, gapMax);
+        lintel.position = new Vector3(lintel.position.x, (DoorHeight + RoomHeight) / 2f, lintel.position.z);
+        lintel.localScale = new Vector3(lintel.localScale.x, RoomHeight - DoorHeight, lintel.localScale.z);
+
+        Undo.RecordObject(wall.gameObject, "Drzwi");
+        Undo.RecordObject(wall, "Drzwi");
+        wall.name = baseName + "_North";
+        SetSpanZ(wall, gapMax, zMax);
+
+        float wallX = wall.position.x;
+        var trims = GameObject.Find("Casino Decor/Wall Trim");
+        if (trims != null)
+        {
+            var toSplit = new List<Transform>();
+            foreach (Transform t in trims.transform)
+                if (Mathf.Abs(t.position.x - wallX) < 0.6f && t.localScale.z > 10f && t.position.y < DoorHeight) toSplit.Add(t);
+            foreach (var t in toSplit)
+            {
+                float h = t.localScale.z / 2f;
+                float a = t.position.z - h, b = t.position.z + h;
+                SetSpanZ(Duplicate(t, t.name), a, gapMin);
+                Undo.RecordObject(t, "Drzwi");
+                SetSpanZ(t, gapMax, b);
+            }
+        }
+
+        var sconces = GameObject.Find("Casino Decor/Wall Sconces");
+        if (sconces != null)
+        {
+            var remove = new List<GameObject>();
+            foreach (Transform t in sconces.transform)
+                if (Mathf.Abs(t.position.x - wallX) < 0.6f && Mathf.Abs(t.position.z - doorZ) < DoorWidth / 2f + 0.2f) remove.Add(t.gameObject);
+            foreach (var go in remove) Undo.DestroyObjectImmediate(go);
+        }
+    }
+
+    static Transform Duplicate(Transform source, string name)
+    {
+        var copy = Object.Instantiate(source.gameObject, source.parent);
+        copy.name = name;
+        Undo.RegisterCreatedObjectUndo(copy, "Drzwi");
+        return copy.transform;
+    }
+
+    static void SetSpanZ(Transform t, float zMin, float zMax)
+    {
+        t.position = new Vector3(t.position.x, t.position.y, (zMin + zMax) / 2f);
+        t.localScale = new Vector3(t.localScale.x, t.localScale.y, zMax - zMin);
+    }
+
+    /// <summary>Floor (teleportable), ceiling, the three outer walls, door frame and wall trims.</summary>
+    public static void BuildRoom(Transform root, RoomSpec r)
+    {
+        var shell = Group("Room", root);
+        float x0 = r.xMin - 0.2f, x1 = r.xMax + 0.2f, z0 = r.zMin - 0.2f, z1 = r.zMax + 0.2f;
+        float cx = (x0 + x1) / 2f, cz = (z0 + z1) / 2f;
+
+        var floor = Box("Floor", shell, new Vector3(cx, -0.1f, cz), new Vector3(x1 - x0, 0.2f, z1 - z0), Mat("Casino_Floor"));
+        floor.AddComponent<TeleportationArea>();
+        Box("Ceiling", shell, new Vector3(cx, RoomHeight + 0.1f, cz), new Vector3(x1 - x0, 0.2f, z1 - z0), Mat("Casino_Ceiling"));
+        float farX = r.doorOnEast ? r.xMin - 0.1f : r.xMax + 0.1f;
+        Box(r.doorOnEast ? "Wall_West" : "Wall_East", shell, new Vector3(farX, RoomHeight / 2f, cz), new Vector3(0.2f, RoomHeight, z1 - z0), Mat("Casino_Wall"));
+        Box("Wall_North", shell, new Vector3(cx, RoomHeight / 2f, r.zMax + 0.1f), new Vector3(x1 - x0, RoomHeight, 0.2f), Mat("Casino_Wall"));
+        Box("Wall_South", shell, new Vector3(cx, RoomHeight / 2f, r.zMin - 0.1f), new Vector3(x1 - x0, RoomHeight, 0.2f), Mat("Casino_Wall"));
+
+        var frame = Group("Doorway", root);
+        var gold = Mat("Slot_Trim");
+        float fx = (r.DoorFaceX + r.CasinoFaceX) / 2f;
+        Box("Jamb_S", frame, new Vector3(fx, DoorHeight / 2f, r.GapMin - 0.04f), new Vector3(0.26f, DoorHeight, 0.08f), gold, false);
+        Box("Jamb_N", frame, new Vector3(fx, DoorHeight / 2f, r.GapMax + 0.04f), new Vector3(0.26f, DoorHeight, 0.08f), gold, false);
+        Box("Head", frame, new Vector3(fx, DoorHeight + 0.04f, r.doorZ), new Vector3(0.26f, 0.08f, DoorWidth + 0.16f), gold, false);
+
+        var trims = Group("Wall Trim", root);
+        foreach (var p in Profiles)
+        {
+            Trim(trims, p, new Vector3(r.xMin, 0, r.zMin), new Vector3(r.xMin, 0, r.zMax), Vector3.right, r, !r.doorOnEast);
+            Trim(trims, p, new Vector3(r.xMax, 0, r.zMin), new Vector3(r.xMax, 0, r.zMax), Vector3.left, r, r.doorOnEast);
+            Trim(trims, p, new Vector3(r.xMin, 0, r.zMax), new Vector3(r.xMax, 0, r.zMax), Vector3.back, r, false);
+            Trim(trims, p, new Vector3(r.xMin, 0, r.zMin), new Vector3(r.xMax, 0, r.zMin), Vector3.forward, r, false);
+        }
+    }
+
+    struct TrimProfile
+    {
+        public string name, material; public float thickness, height, y;
+        public TrimProfile(string n, float t, float h, float y, string m) { name = n; thickness = t; height = h; this.y = y; material = m; }
+    }
+
+    // Same profiles as the casino's Wall Trim.
+    static readonly TrimProfile[] Profiles =
+    {
+        new TrimProfile("Skirting", 0.06f, 0.12f, 0.06f, "Deco_BlackGloss"),
+        new TrimProfile("Wainscot", 0.04f, 1.0f, 0.5f, "Deco_DarkWood"),
+        new TrimProfile("Rail", 0.07f, 0.05f, 1.02f, "Slot_Trim"),
+        new TrimProfile("Crown", 0.10f, 0.14f, 3.93f, "Slot_Trim"),
+    };
+
+    static void Trim(Transform parent, TrimProfile p, Vector3 a, Vector3 b, Vector3 inward, RoomSpec r, bool doorWall)
+    {
+        if (doorWall && p.y < DoorHeight)
+        {
+            TrimRun(parent, p, a, new Vector3(a.x, 0, r.GapMin - 0.08f), inward);
+            TrimRun(parent, p, new Vector3(a.x, 0, r.GapMax + 0.08f), b, inward);
+        }
+        else TrimRun(parent, p, a, b, inward);
+    }
+
+    static void TrimRun(Transform parent, TrimProfile p, Vector3 a, Vector3 b, Vector3 inward)
+    {
+        Vector3 mid = (a + b) / 2f + inward * (p.thickness / 2f);
+        mid.y = p.y;
+        float length = Vector3.Distance(a, b);
+        bool alongZ = Mathf.Abs(b.z - a.z) > Mathf.Abs(b.x - a.x);
+        var scale = alongZ ? new Vector3(p.thickness, p.height, length) : new Vector3(length, p.height, p.thickness);
+        Box(p.name, parent, mid, scale, Mat(p.material), false);
+    }
+
+    public static void PointLight(Transform parent, Vector3 pos, float range = 9f, float intensity = 6f)
+    {
+        var go = new GameObject("Ceiling Light");
+        go.transform.SetParent(parent, false);
+        go.transform.position = pos;
+        var l = go.AddComponent<Light>();
+        l.type = LightType.Point; l.range = range; l.intensity = intensity;
+        l.color = new Color(1f, 0.85f, 0.65f); l.shadows = LightShadows.None;
+    }
+
+    public static void SpotLight(Transform parent, string name, Vector3 pos, Vector3 target, float angle, float intensity, bool shadows)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.position = pos;
+        go.transform.rotation = Quaternion.LookRotation(target - pos);
+        var l = go.AddComponent<Light>();
+        l.type = LightType.Spot; l.range = 7f; l.spotAngle = angle; l.intensity = intensity;
+        l.color = new Color(1f, 0.85f, 0.65f); l.shadows = shadows ? LightShadows.Soft : LightShadows.None;
+    }
+
+    /// <summary>Copies of the casino's chandelier and potted plants.</summary>
+    public static void CopyDecor(Transform parent, Vector3[] chandeliers, Vector3[] plants)
+    {
+        var chandelier = GameObject.Find("Casino Decor/Chandeliers/Chandelier");
+        if (chandelier != null)
+            foreach (var p in chandeliers)
+            {
+                var copy = Object.Instantiate(chandelier, parent);
+                copy.name = "Chandelier";
+                copy.transform.position = p;
+            }
+
+        var plant = GameObject.Find("Casino Decor/Plants/Potted Plant");
+        if (plant != null)
+            for (int i = 0; i < plants.Length; i++)
+            {
+                var copy = Object.Instantiate(plant, parent);
+                copy.name = "Potted Plant";
+                copy.transform.position = plants[i];
+                copy.transform.rotation = Quaternion.Euler(0f, 67f * i, 0f);
+                copy.transform.localScale = plant.transform.localScale;
+            }
+    }
+
+    /// <summary>Sign above the doorway on the casino side, styled like the kitchen sign.</summary>
+    public static void DoorSign(RoomSpec r, string objectName, string text)
+    {
+        if (GameObject.Find("Casino Decor/" + objectName) != null) return;
+        var kitchenSign = GameObject.Find("Casino Decor/Kitchen Sign");
+        if (kitchenSign == null || kitchenSign.GetComponent<TMP_Text>() == null) return;
+        var sign = Object.Instantiate(kitchenSign, kitchenSign.transform.parent);
+        sign.name = objectName;
+        sign.transform.position = new Vector3(r.CasinoFaceX + (r.doorOnEast ? 0.04f : -0.04f), 2.65f, r.doorZ);
+        sign.transform.rotation = Quaternion.Euler(0f, r.doorOnEast ? -90f : 90f, 0f); // readable from inside the casino
+        var tmp = sign.GetComponent<TMP_Text>();
+        tmp.text = text;
+        tmp.rectTransform.sizeDelta = new Vector2(2.4f, 0.3f);
+        tmp.textWrappingMode = TextWrappingModes.NoWrap;
+        Undo.RegisterCreatedObjectUndo(sign, "Szyld");
+    }
+
+    /// <summary>Copy of the slot machine's SPIN button (poke + ray interaction), wired to <paramref name="action"/>.</summary>
+    public static PressButton Button(Transform parent, string name, Vector3 localPos, float scale, Material capMaterial, UnityAction action)
+    {
+        var slotButton = Object.FindAnyObjectByType<SlotMachineButton>(FindObjectsInactive.Include);
+        if (slotButton == null) { Debug.LogWarning("[Casino] Brak przycisku SPIN automatu do skopiowania."); return null; }
+        var go = Object.Instantiate(slotButton.gameObject, parent);
+        go.name = name;
+        go.transform.localPosition = localPos;
+        go.transform.localRotation = Quaternion.identity;
+        go.transform.localScale = Vector3.one * scale;
+        Object.DestroyImmediate(go.GetComponent<SlotMachineButton>());
+        var cap = go.transform.Find("Cap");
+        if (cap != null && capMaterial != null) cap.GetComponent<Renderer>().sharedMaterial = capMaterial;
+
+        var press = go.AddComponent<PressButton>();
+        var so = new SerializedObject(press);
+        so.FindProperty("buttonCap").objectReferenceValue = cap;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        if (press.onPressed == null) press.onPressed = new UnityEvent();
+        UnityEventTools.AddPersistentListener(press.onPressed, action);
+        return press;
+    }
+
+    // ---------------------------------------------------------------- panels
+
+    /// <summary>Transparent dark material for info panels, so they do not block the view.</summary>
+    public static Material GlassMaterial()
+    {
+        string path = MaterialsFolder + "/Panel_Glass.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m != null) return m;
+        m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+        m.SetFloat("_Surface", 1f);
+        m.SetFloat("_Blend", 0f);
+        m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+        m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+        m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+        m.SetFloat("_ZWrite", 0f);
+        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        m.SetOverrideTag("RenderType", "Transparent");
+        m.renderQueue = (int)RenderQueue.Transparent - 1; // drawn before the text in front of it
+        m.SetColor("_BaseColor", new Color(0.02f, 0.02f, 0.04f, 0.42f));
+        AssetDatabase.CreateAsset(m, path);
+        return m;
+    }
+
+    /// <summary>Gives an existing Background-quad + label panel the transparent look.</summary>
+    public static void MakeGlass(Transform panel)
+    {
+        var bg = panel.Find("Background");
+        if (bg != null)
+        {
+            var r = bg.GetComponent<Renderer>();
+            Undo.RecordObject(r, "Przezroczyste tło");
+            r.sharedMaterial = GlassMaterial();
+        }
+        foreach (var label in panel.GetComponentsInChildren<TMP_Text>(true))
+        {
+            Undo.RecordObject(label.transform, "Przezroczyste tło");
+            var p = label.transform.localPosition;
+            label.transform.localPosition = new Vector3(p.x, p.y, Mathf.Min(p.z, -0.003f)); // in front of the glass
+        }
+    }
+
+    /// <summary>Finds or creates a root-level <see cref="FloatingPanel"/> with a glass background.</summary>
+    public static FloatingPanel Panel(string name, Vector2 size, float distance, float heightOffset, bool closeWithX,
+                                      TextAlignmentOptions align, float maxFont)
+    {
+        var existing = GameObject.Find(name);
+        if (existing != null && existing.GetComponent<FloatingPanel>() != null) return existing.GetComponent<FloatingPanel>();
+
+        var root = new GameObject(name);
+        Undo.RegisterCreatedObjectUndo(root, "Panel");
+        var bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        bg.name = "Background";
+        Object.DestroyImmediate(bg.GetComponent<Collider>());
+        bg.transform.SetParent(root.transform, false);
+        bg.transform.localScale = new Vector3(size.x, size.y, 1f);
+        bg.GetComponent<Renderer>().sharedMaterial = GlassMaterial();
+        bg.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+
+        var label = Text("Label", root.transform, new Vector3(0f, 0f, -0.003f), Quaternion.identity, size - new Vector2(0.04f, 0.03f),
+                         maxFont, Color.white, align, "");
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 0.03f;
+
+        var panel = root.AddComponent<FloatingPanel>();
+        var so = new SerializedObject(panel);
+        so.FindProperty("label").objectReferenceValue = label;
+        so.FindProperty("distance").floatValue = distance;
+        so.FindProperty("heightOffset").floatValue = heightOffset;
+        so.FindProperty("closeWithLeftPrimary").boolValue = closeWithX;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        return panel;
+    }
+
+    /// <summary>The short pop-up used for wins and messages.</summary>
+    public static FloatingPanel InfoPopup() =>
+        Panel("Info Popup", new Vector2(0.42f, 0.17f), 0.85f, -0.08f, false, TextAlignmentOptions.Center, 0.6f);
+
+    /// <summary>The larger panel for game rules, closed with X on the left controller.</summary>
+    public static FloatingPanel RulesPanel() =>
+        Panel("Rules Panel", new Vector2(0.8f, 0.66f), 0.9f, -0.05f, true, TextAlignmentOptions.TopLeft, 0.5f);
+
+    /// <summary>Wall-mounted glass board with a thin gold frame and a text label.</summary>
+    public static TMP_Text WallBoard(string name, Transform parent, Vector3 localCenter, Vector2 size, string title)
+    {
+        var board = Group(name, parent);
+        board.localPosition = localCenter;
+        var gold = Mat("Slot_Trim");
+        float t = 0.03f, z = -0.08f; // in front of the wall rail (it sticks out 7 cm)
+        Box("Frame_Top", board, new Vector3(0f, size.y / 2f, z), new Vector3(size.x + t, t, 0.03f), gold, false, true);
+        Box("Frame_Bottom", board, new Vector3(0f, -size.y / 2f, z), new Vector3(size.x + t, t, 0.03f), gold, false, true);
+        Box("Frame_Left", board, new Vector3(-size.x / 2f, 0f, z), new Vector3(t, size.y, 0.03f), gold, false, true);
+        Box("Frame_Right", board, new Vector3(size.x / 2f, 0f, z), new Vector3(t, size.y, 0.03f), gold, false, true);
+        var bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        bg.name = "Background";
+        Object.DestroyImmediate(bg.GetComponent<Collider>());
+        bg.transform.SetParent(board, false);
+        bg.transform.localPosition = new Vector3(0f, 0f, -0.085f);
+        bg.transform.localScale = new Vector3(size.x, size.y, 1f);
+        bg.GetComponent<Renderer>().sharedMaterial = GlassMaterial();
+        var label = Text("Label", board, new Vector3(0f, 0f, -0.09f), Quaternion.identity, size - new Vector2(0.16f, 0.12f),
+                         0.9f, Color.white, TextAlignmentOptions.TopLeft, title);
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 0.2f;
+        return label;
+    }
+
+    // ---------------------------------------------------------------- primitives
+
+    public static Transform Group(string name, Transform parent)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        return go.transform;
+    }
+
+    /// <summary>Cube; <paramref name="pos"/> is world space unless <paramref name="local"/>. Static unless under a moving part.</summary>
+    public static GameObject Box(string name, Transform parent, Vector3 pos, Vector3 scale, Material mat, bool collider = true, bool local = false, bool isStatic = true)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = name;
+        go.transform.SetParent(parent, false);
+        if (local) go.transform.localPosition = pos; else go.transform.position = pos;
+        go.transform.localScale = scale;
+        go.GetComponent<Renderer>().sharedMaterial = mat;
+        if (!collider) Object.DestroyImmediate(go.GetComponent<Collider>());
+        go.isStatic = isStatic;
+        return go;
+    }
+
+    public static GameObject Cylinder(string name, Transform parent, Vector3 localPos, Quaternion localRot, Vector3 scale, Material mat, bool isStatic = false)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        go.name = name;
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPos;
+        go.transform.localRotation = localRot;
+        go.transform.localScale = scale;
+        go.GetComponent<Renderer>().sharedMaterial = mat;
+        Object.DestroyImmediate(go.GetComponent<Collider>());
+        go.isStatic = isStatic;
+        return go;
+    }
+
+    public static GameObject Sphere(string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.name = name;
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPos;
+        go.transform.localScale = scale;
+        go.GetComponent<Renderer>().sharedMaterial = mat;
+        Object.DestroyImmediate(go.GetComponent<Collider>());
+        return go;
+    }
+
+    public static TextMeshPro Text(string name, Transform parent, Vector3 localPos, Quaternion localRot, Vector2 size,
+                                   float fontSize, Color color, TextAlignmentOptions align, string text, TMP_FontAsset font = null)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var tmp = go.AddComponent<TextMeshPro>();
+        tmp.font = font != null ? font : AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
+        tmp.rectTransform.sizeDelta = size;
+        // Set the anchored position itself: a RectTransform moved through transform.localPosition can be
+        // saved with a stale anchored position (x/y back at 0) if it was not refreshed before saving.
+        tmp.rectTransform.anchoredPosition3D = localPos;
+        go.transform.localRotation = localRot;
+        tmp.text = text;
+        tmp.fontSize = tmp.fontSizeMax = fontSize;
+        tmp.color = color;
+        tmp.alignment = align;
+        tmp.textWrappingMode = TextWrappingModes.Normal;
+        return tmp;
+    }
+
+    public static Material Mat(string name)
+    {
+        var m = AssetDatabase.LoadAssetAtPath<Material>(MaterialsFolder + "/" + name + ".mat");
+        if (m == null) Debug.LogWarning("[Casino] Brak materiału " + name);
+        return m;
+    }
+
+    /// <summary>Loads or creates a URP Lit material asset with a plain colour.</summary>
+    public static Material ColorMaterial(string folder, string name, Color color, float smoothness = 0.5f)
+    {
+        EnsureFolder(folder);
+        string path = folder + "/" + name + ".mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat != null) return mat;
+        mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        mat.SetColor("_BaseColor", color);
+        mat.SetFloat("_Smoothness", smoothness);
+        AssetDatabase.CreateAsset(mat, path);
+        return mat;
+    }
+
+    public static Mesh SaveMesh(Mesh mesh, string folder, string name)
+    {
+        EnsureFolder(folder);
+        string path = folder + "/" + name + ".asset";
+        var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        if (existing != null)
+        {
+            existing.Clear();
+            EditorUtility.CopySerialized(mesh, existing);
+            existing.name = name;
+            EditorUtility.SetDirty(existing);
+            return existing;
+        }
+        mesh.name = name;
+        AssetDatabase.CreateAsset(mesh, path);
+        return mesh;
+    }
+
+    public static void EnsureFolder(string path)
+    {
+        if (AssetDatabase.IsValidFolder(path)) return;
+        int slash = path.LastIndexOf('/');
+        EnsureFolder(path.Substring(0, slash));
+        AssetDatabase.CreateFolder(path.Substring(0, slash), path.Substring(slash + 1));
+    }
+}

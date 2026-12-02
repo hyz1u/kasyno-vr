@@ -194,28 +194,42 @@ public class SlotMachine : MonoBehaviour
         if (!IsSpinning) resultLabel.color = WinColor;
     }
 
+    public struct Odds
+    {
+        public double[] tripleOfSymbol;   // chance of three of a kind, per symbol
+        public double triple, pair, rtp;
+    }
+
+    public Symbol[] Symbols => symbols;
+    public int PairMultiplier => pairMultiplier;
+
     /// <summary>Exact odds for the current symbol weights and multipliers (3 independent reels).</summary>
-    [ContextMenu("Log Odds")]
-    public void LogOdds()
+    public Odds GetOdds()
     {
         float total = 0f;
         foreach (var s in symbols) total += s.weight;
-        double rtp = 0, pTriple = 0, pPair = 0, forcedRtp = 0;
-        foreach (var s in symbols)
-        {
-            double p = s.weight / total;
-            pTriple += p * p * p;
-            rtp += p * p * p * s.tripleMultiplier;
-            pPair += 3 * p * p * (1 - p);
-            forcedRtp += p * s.tripleMultiplier;
-        }
-        rtp += pPair * pairMultiplier;
         double b = tripleChance;
-        rtp = b * forcedRtp + (1 - b) * rtp;
-        pTriple = b + (1 - b) * pTriple;
-        pPair *= 1 - b;
-        Debug.Log($"[SlotMachine] RTP {rtp:P1} | triple {pTriple:P2} | pair {pPair:P1} | " +
-                  $"any payout {pTriple + pPair:P1} | profit chance {(pairMultiplier > 1 ? pTriple + pPair : pTriple):P1}", this);
+        var odds = new Odds { tripleOfSymbol = new double[symbols.Length] };
+        double pair = 0;
+        for (int i = 0; i < symbols.Length; i++)
+        {
+            double p = symbols[i].weight / total;
+            odds.tripleOfSymbol[i] = b * p + (1 - b) * p * p * p;
+            odds.triple += odds.tripleOfSymbol[i];
+            odds.rtp += odds.tripleOfSymbol[i] * symbols[i].tripleMultiplier;
+            pair += 3 * p * p * (1 - p);
+        }
+        odds.pair = (1 - b) * pair;
+        odds.rtp += odds.pair * pairMultiplier;
+        return odds;
+    }
+
+    [ContextMenu("Log Odds")]
+    public void LogOdds()
+    {
+        var o = GetOdds();
+        Debug.Log($"[SlotMachine] RTP {o.rtp:P1} | triple {o.triple:P2} | pair {o.pair:P1} | " +
+                  $"any payout {o.triple + o.pair:P1} | profit chance {(pairMultiplier > 1 ? o.triple + o.pair : o.triple):P1}", this);
     }
 
     int CalculateWin()
