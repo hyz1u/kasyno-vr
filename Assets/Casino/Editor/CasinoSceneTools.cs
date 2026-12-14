@@ -31,15 +31,20 @@ static class CasinoSceneTools
         Debug.Log($"[Casino] Dodano {added} MeshColliderów do modeli glTF. Zapisz scenę.");
     }
 
-    /// <summary>Gives the slot odds table above the left controller a see-through background.</summary>
-    [MenuItem("Casino/Przezroczyste tło tabelki szans")]
-    static void GlassOddsPanel()
+    /// <summary>
+    /// Gives the panels on the controllers (slot odds table and the money/token wallet) a see-through
+    /// background, so they do not block the view while playing.
+    /// </summary>
+    [MenuItem("Casino/Przezroczyste tło paneli na kontrolerach")]
+    static void GlassControllerPanels()
     {
         var odds = Object.FindAnyObjectByType<SlotOddsPanel>(FindObjectsInactive.Include);
-        if (odds == null) { Debug.LogError("[Casino] Brak tabelki szans w scenie."); return; }
-        CasinoBuild.MakeGlass(odds.transform);
-        EditorSceneManager.MarkSceneDirty(odds.gameObject.scene);
-        Debug.Log("[Casino] Tabelka szans ma teraz przezroczyste tło. Zapisz scenę.", odds);
+        var wallet = Object.FindAnyObjectByType<WristWallet>(FindObjectsInactive.Include);
+        if (odds == null && wallet == null) { Debug.LogError("[Casino] Brak paneli na kontrolerach w scenie."); return; }
+        if (odds != null) CasinoBuild.MakeGlass(odds.transform);
+        if (wallet != null) CasinoBuild.MakeGlass(wallet.transform);
+        EditorSceneManager.MarkSceneDirty((odds != null ? odds.gameObject : wallet.gameObject).scene);
+        Debug.Log("[Casino] Tabelka szans i portfel mają teraz przezroczyste tło. Zapisz scenę.");
     }
 
     static bool IsGltfModel(GameObject go)

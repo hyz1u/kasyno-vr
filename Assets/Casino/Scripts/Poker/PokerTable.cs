@@ -362,6 +362,7 @@ public class PokerTable : MonoBehaviour
         {
             var w = contenders[0];
             Win(w, pot);
+            if (w.human) CasinoAudio.PlayRoundWon(transform.position + Vector3.up);
             headline = w.human
                 ? "Wszyscy spasowali!\nWygrywasz pulę: <color=#FFD24A>" + pot + " żet.</color>"
                 : "Pulę (" + pot + " żet.) bierze " + w.name + ".";
@@ -421,6 +422,7 @@ public class PokerTable : MonoBehaviour
         sb.Append("<b><color=#FFD24A>WYNIK ROZDANIA - ").Append(VariantName.ToUpper()).Append("</color></b>\n");
         sb.Append("<size=85%>Karty na stole: ").Append(CardsText(board)).Append("</size>\n\n");
 
+        if (won[player] > 0) CasinoAudio.PlayRoundWon(transform.position + Vector3.up);
         if (won[player] > 0) sb.Append("<b>Wygrywasz <color=#FFD24A>").Append(won[player]).Append(" żet.</color>!</b>\n\n");
         else if (player.folded) sb.Append("<b>Spasowałeś</b> - rozdanie rozstrzygnęło się bez ciebie.\n\n");
         else sb.Append("<b>Przegrywasz to rozdanie.</b>\n\n");

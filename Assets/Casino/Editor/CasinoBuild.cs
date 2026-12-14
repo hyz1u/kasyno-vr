@@ -249,7 +249,7 @@ static class CasinoBuild
         so.FindProperty("buttonCap").objectReferenceValue = cap;
         so.ApplyModifiedPropertiesWithoutUndo();
         if (press.onPressed == null) press.onPressed = new UnityEvent();
-        UnityEventTools.AddPersistentListener(press.onPressed, action);
+        if (action != null) UnityEventTools.AddPersistentListener(press.onPressed, action); // null: caller wires it
         return press;
     }
 

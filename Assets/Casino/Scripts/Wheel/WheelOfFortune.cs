@@ -56,6 +56,11 @@ public class WheelOfFortune : MonoBehaviour
     [SerializeField] int maxTurns = 6;
     [SerializeField] float pointerKick = 30f;
 
+    [Header("Sound")]
+    [Range(0f, 1f)] [SerializeField] float tickVolume = 0.6f;
+    [Tooltip("Shortest time between two ticks, in seconds.")]
+    [SerializeField] float minTickInterval = 0.045f;
+
     [Header("Lights (optional)")]
     [SerializeField] Renderer[] bulbs;
     [SerializeField] Color idleColor = new Color(1f, 0.75f, 0.3f);
@@ -78,6 +83,8 @@ public class WheelOfFortune : MonoBehaviour
     float celebrateUntil;
     bool jackpot;
     MaterialPropertyBlock block;
+    AudioSource tickSource;
+    float lastTickTime = -1f;
 
     public bool IsSpinning { get; private set; }
     public int SpinCost => spinCost;
@@ -122,6 +129,8 @@ public class WheelOfFortune : MonoBehaviour
     void Awake()
     {
         block = new MaterialPropertyBlock();
+        // Ticks come from the pointer, where the pegs hit it.
+        tickSource = CasinoAudio.CreateSource(pointer != null ? pointer.gameObject : gameObject);
         if (pointer != null) pointerRest = pointer.localRotation;
 
         var segments = wheel != null ? wheel.Find("Segments") : null;
@@ -182,6 +191,7 @@ public class WheelOfFortune : MonoBehaviour
 
         jackpot = prize.Value >= jackpotValue;
         celebrateUntil = Time.time + (jackpot ? 6f : 2.5f);
+        CasinoAudio.PlayRoundWon(wheel != null ? wheel.position : transform.position);
         string won = "<size=140%><color=#FFD24A>" + prize.Description + "</color></size>";
         Show(jackpot ? "<color=#FFD24A><b>JACKPOT!</b></color>\nWygrywasz " + won + "!" : "Koło fortuny\nWygrywasz " + won + "!");
 
@@ -194,7 +204,17 @@ public class WheelOfFortune : MonoBehaviour
         if (pointer != null)
         {
             int peg = PegIndex(angle);
-            if (peg != lastPeg) { kick = pointerKick; lastPeg = peg; }
+            if (peg != lastPeg)
+            {
+                kick = pointerKick;
+                lastPeg = peg;
+                // "ding" for every peg passing the pointer, capped so a fast wheel does not turn into a buzz.
+                if (IsSpinning && Time.time - lastTickTime >= minTickInterval)
+                {
+                    lastTickTime = Time.time;
+                    CasinoAudio.PlayTick(tickSource, tickVolume);
+                }
+            }
             kick = Mathf.Lerp(kick, 0f, 1f - Mathf.Exp(-14f * Time.deltaTime));
             // The wheel turns counter-clockwise (seen by the player), so pegs flick the tip to the left.
             pointer.localRotation = pointerRest * Quaternion.AngleAxis(-kick, Vector3.forward);

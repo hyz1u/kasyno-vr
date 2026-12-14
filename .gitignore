@@ -10,12 +10,13 @@
 /Backup/
 /Captures/
 /Assets/_Recovery
-
+/Assets/_Recovery.meta
 
 .vs/
 .vscode/
 .idea/
 .gradle/
+.vsconfig
 
 *.csproj
 *.unityproj
@@ -48,3 +49,7 @@ crashlytics-buildid.txt
 
 .DS_Store
 Thumbs.db
+
+# Oryginaly dzwiekow w katalogu glownym (gra uzywa kopii z Assets/Casino/Resources/Audio)
+/ding.mp3
+/wygrana.mp3
