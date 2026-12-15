@@ -32,10 +32,10 @@ static class CasinoBuild
     }
 
     /// <summary>
-    /// Splits a casino wall (e.g. "Casino Room/Wall_West") around a doorway, gaps the trim strips along it and
+    /// Splits a wall running along Z (e.g. "Casino Room/Wall_West") around a doorway, gaps the trim strips along it and
     /// removes the wall sconce in the way. Does nothing when the doorway was already cut.
     /// </summary>
-    public static void CutDoorway(string wallPath, float doorZ)
+    public static void CutDoorway(string wallPath, float doorZ, string trimPath = "Casino Decor/Wall Trim", string sconcePath = "Casino Decor/Wall Sconces")
     {
         var wallGo = GameObject.Find(wallPath);
         if (wallGo == null) return; // already split into _North/_South/_Lintel
@@ -57,12 +57,12 @@ static class CasinoBuild
         SetSpanZ(wall, gapMax, zMax);
 
         float wallX = wall.position.x;
-        var trims = GameObject.Find("Casino Decor/Wall Trim");
+        var trims = GameObject.Find(trimPath);
         if (trims != null)
         {
             var toSplit = new List<Transform>();
             foreach (Transform t in trims.transform)
-                if (Mathf.Abs(t.position.x - wallX) < 0.6f && t.localScale.z > 10f && t.position.y < DoorHeight) toSplit.Add(t);
+                if (Mathf.Abs(t.position.x - wallX) < 0.6f && t.localScale.z > DoorWidth * 2f && t.position.y < DoorHeight) toSplit.Add(t);
             foreach (var t in toSplit)
             {
                 float h = t.localScale.z / 2f;
@@ -73,7 +73,7 @@ static class CasinoBuild
             }
         }
 
-        var sconces = GameObject.Find("Casino Decor/Wall Sconces");
+        var sconces = string.IsNullOrEmpty(sconcePath) ? null : GameObject.Find(sconcePath);
         if (sconces != null)
         {
             var remove = new List<GameObject>();
@@ -208,10 +208,27 @@ static class CasinoBuild
                 var copy = Object.Instantiate(plant, parent);
                 copy.name = "Potted Plant";
                 copy.transform.position = plants[i];
-                copy.transform.rotation = Quaternion.Euler(0f, 67f * i, 0f);
+                // Turn about the vertical, keeping the model's own root rotation (the glTF plant is tilted -90 degrees in X).
+                copy.transform.rotation = Quaternion.Euler(0f, 67f * i, 0f) * plant.transform.rotation;
                 copy.transform.localScale = plant.transform.localScale;
             }
     }
+
+    /// <summary>Height of the door signs: between the door frame (2.3 m, trim up to 2.42 m) and the crown moulding (3.86 m).</summary>
+    public const float DoorSignY = 2.8f;
+
+    /// <summary>Size of the text over a doorway (kitchen, wheel of fortune, poker, blackjack).</summary>
+    public static void StyleDoorSign(TMP_Text tmp)
+    {
+        tmp.fontSize = 3.2f;
+        tmp.enableAutoSizing = false;
+        tmp.rectTransform.sizeDelta = new Vector2(3.0f, 0.45f);
+        tmp.textWrappingMode = TextWrappingModes.NoWrap;
+    }
+
+    /// <summary>The casino staff (barman, croupiers) wear the same white shirt, black vest and red bow tie.</summary>
+    public static Look StaffLook => new Look(new Color(0.9f, 0.72f, 0.6f), new Color(0.18f, 0.11f, 0.06f),
+        new Color(0.95f, 0.95f, 0.93f), new Color(0.08f, 0.08f, 0.1f), new Color(0.05f, 0.05f, 0.05f), bartender: true);
 
     /// <summary>Sign above the doorway on the casino side, styled like the kitchen sign.</summary>
     public static void DoorSign(RoomSpec r, string objectName, string text)
@@ -221,11 +238,11 @@ static class CasinoBuild
         if (kitchenSign == null || kitchenSign.GetComponent<TMP_Text>() == null) return;
         var sign = Object.Instantiate(kitchenSign, kitchenSign.transform.parent);
         sign.name = objectName;
-        sign.transform.position = new Vector3(r.CasinoFaceX + (r.doorOnEast ? 0.04f : -0.04f), 2.65f, r.doorZ);
+        sign.transform.position = new Vector3(r.CasinoFaceX + (r.doorOnEast ? 0.04f : -0.04f), DoorSignY, r.doorZ);
         sign.transform.rotation = Quaternion.Euler(0f, r.doorOnEast ? -90f : 90f, 0f); // readable from inside the casino
         var tmp = sign.GetComponent<TMP_Text>();
         tmp.text = text;
-        tmp.rectTransform.sizeDelta = new Vector2(2.4f, 0.3f);
+        StyleDoorSign(tmp);
         tmp.textWrappingMode = TextWrappingModes.NoWrap;
         Undo.RegisterCreatedObjectUndo(sign, "Szyld");
     }
@@ -330,7 +347,7 @@ static class CasinoBuild
         so.FindProperty("label").objectReferenceValue = label;
         so.FindProperty("distance").floatValue = distance;
         so.FindProperty("heightOffset").floatValue = heightOffset;
-        so.FindProperty("closeWithLeftPrimary").boolValue = closeWithX;
+        so.FindProperty("closable").boolValue = closeWithX;
         so.ApplyModifiedPropertiesWithoutUndo();
         return panel;
     }
@@ -339,11 +356,11 @@ static class CasinoBuild
     public static FloatingPanel InfoPopup() =>
         Panel("Info Popup", new Vector2(0.42f, 0.17f), 0.85f, -0.08f, false, TextAlignmentOptions.Center, 0.6f);
 
-    /// <summary>The larger panel for game rules, closed with X on the left controller.</summary>
+    /// <summary>The larger panel for game rules, closed with any controller button.</summary>
     public static FloatingPanel RulesPanel() =>
         Panel("Rules Panel", new Vector2(0.8f, 0.66f), 0.9f, -0.05f, true, TextAlignmentOptions.TopLeft, 0.5f);
 
-    /// <summary>Panel for the poker end-of-hand summary, closed with X or after a timeout.</summary>
+    /// <summary>Panel for the poker end-of-hand summary, closed with any controller button or after a timeout.</summary>
     public static FloatingPanel ResultPanel() =>
         Panel("Result Panel", new Vector2(0.78f, 0.62f), 0.9f, -0.05f, true, TextAlignmentOptions.TopLeft, 0.42f);
 
@@ -415,10 +432,7 @@ static class CasinoBuild
                 Part("Thigh", root, PrimitiveType.Capsule, new Vector3(s * 0.1f, 0.55f, 0.15f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.15f, 0.22f, 0.15f), pants);
                 Part("Shin", root, PrimitiveType.Capsule, new Vector3(s * 0.1f, 0.29f, 0.36f), Quaternion.identity, new Vector3(0.13f, 0.25f, 0.13f), pants);
                 Part("Shoe", root, PrimitiveType.Cube, new Vector3(s * 0.1f, 0.04f, 0.42f), Quaternion.identity, new Vector3(0.12f, 0.08f, 0.26f), shoes);
-                // Forearms resting forward on the table edge.
-                Part("Upper Arm", root, PrimitiveType.Capsule, new Vector3(s * 0.24f, 0.97f, 0.03f), Quaternion.Euler(20f, 0f, 0f), new Vector3(0.1f, 0.16f, 0.1f), shirt);
-                Part("Forearm", root, PrimitiveType.Capsule, new Vector3(s * 0.21f, 0.85f, 0.2f), Quaternion.Euler(80f, 0f, s * -10f), new Vector3(0.09f, 0.15f, 0.09f), shirt);
-                Part("Hand", root, PrimitiveType.Sphere, new Vector3(s * 0.18f, 0.84f, 0.36f), Quaternion.identity, Vector3.one * 0.085f, skin);
+                SeatedArm(root, s, shirt, skin);
             }
             else
             {
@@ -461,6 +475,57 @@ static class CasinoBuild
         so.FindProperty("head").objectReferenceValue = head;
         so.ApplyModifiedPropertiesWithoutUndo();
         return root;
+    }
+
+    // Seated arm joints (person space): the shoulder at the side of the torso, the elbow in front of the chest,
+    // the hand resting on the table. Each limb is a capsule spanning two joints, so the arm stays in one piece.
+    static readonly Vector3 Shoulder = new Vector3(0.2f, 1.1f, -0.02f), Elbow = new Vector3(0.25f, 0.88f, 0.1f), HandRest = new Vector3(0.18f, 0.84f, 0.36f);
+
+    static void SeatedArm(Transform root, float side, Material shirt, Material skin)
+    {
+        Vector3 Mirror(Vector3 p) => new Vector3(p.x * side, p.y, p.z);
+        Limb("Upper Arm", root, Mirror(Shoulder), Mirror(Elbow), 0.05f, shirt);
+        Limb("Forearm", root, Mirror(Elbow), Mirror(Vector3.MoveTowards(HandRest, Elbow, 0.045f)), 0.045f, shirt); // cuff ends inside the hand
+        Part("Hand", root, PrimitiveType.Sphere, Mirror(HandRest), Quaternion.identity, Vector3.one * 0.085f, skin);
+    }
+
+    /// <summary>A capsule from joint <paramref name="a"/> to joint <paramref name="b"/> (local space), rounded over both joints.</summary>
+    static GameObject Limb(string name, Transform parent, Vector3 a, Vector3 b, float radius, Material mat)
+    {
+        Vector3 d = b - a;
+        return Part(name, parent, PrimitiveType.Capsule, (a + b) / 2f, Quaternion.FromToRotation(Vector3.up, d),
+                    new Vector3(radius * 2f, d.magnitude / 2f + radius, radius * 2f), mat);
+    }
+
+    /// <summary>
+    /// Rebuilds the arms of seated people already in the scene (built before the arms were joined).
+    /// Returns how many people were fixed.
+    /// </summary>
+    public static int FixSeatedArms()
+    {
+        int fixedCount = 0;
+        foreach (var idle in Object.FindObjectsByType<NpcIdle>(FindObjectsInactive.Include))
+        {
+            var root = idle.transform;
+            if (root.Find("Thigh") == null) continue; // standing
+            Material shirt = null, skin = null;
+            var old = new List<GameObject>();
+            foreach (Transform c in root)
+            {
+                if (c.name == "Upper Arm" || c.name == "Forearm") { shirt = c.GetComponent<Renderer>().sharedMaterial; old.Add(c.gameObject); }
+                else if (c.name == "Hand") { skin = c.GetComponent<Renderer>().sharedMaterial; old.Add(c.gameObject); }
+            }
+            if (shirt == null || skin == null) continue;
+            foreach (var go in old) Undo.DestroyObjectImmediate(go);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                SeatedArm(root, s, shirt, skin);
+            }
+            foreach (Transform c in root)
+                if (c.name == "Upper Arm" || c.name == "Forearm" || c.name == "Hand") Undo.RegisterCreatedObjectUndo(c.gameObject, "Ręce postaci");
+            fixedCount++;
+        }
+        return fixedCount;
     }
 
     static GameObject Part(string name, Transform parent, PrimitiveType type, Vector3 pos, Quaternion rot, Vector3 scale, Material mat)

@@ -70,6 +70,81 @@ static class ModelSwapper
         Debug.Log("[Casino] Podmieniono modele (" + string.Join(", ", log) + "). Zapisz scenę.");
     }
 
+    const string SofaModel = "Assets/Casino/Models/Sketchfab/TerminalSofa_JohnnyP/scene.gltf";
+    const float SofaHeight = 0.78f, WallTrimClearance = 0.1f;
+
+    /// <summary>
+    /// Replaces the wooden-framed PolyHaven sofas in the lounge with the upholstered "Terminal Sofa" (JohnnyP, CC BY).
+    /// The model's pivot sits in a corner, so the new sofa is placed by its bounds: centred where the old one was
+    /// along the wall, its back 10 cm off the wall (clear of the wall trims), the seat facing away from the wall.
+    /// </summary>
+    [MenuItem("Casino/Podmień sofy na kanapę Terminal Sofa (Sketchfab)")]
+    static void SwapSofas()
+    {
+        var asset = AssetDatabase.LoadAssetAtPath<GameObject>(SofaModel);
+        if (asset == null) { Debug.LogError("[Casino] Brak modelu " + SofaModel); return; }
+        var swap = new Swap { oldModel = "Sofa_01_1k.gltf", objectName = "Sofa" };
+        var targets = new List<GameObject>();
+        foreach (var root in SceneManager.GetActiveScene().GetRootGameObjects())
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (IsTarget(t.gameObject, swap)) targets.Add(t.gameObject);
+
+        Undo.IncrementCurrentGroup();
+        int group = Undo.GetCurrentGroup();
+        foreach (var old in targets)
+        {
+            var oldBounds = RenderBounds(old);
+            // The wall is on the side of the old sofa nearest to a wall of the hall (the lounge stands along x = -8).
+            Vector3 toWall = Mathf.Abs(oldBounds.center.x) > Mathf.Abs(oldBounds.center.z)
+                ? new Vector3(Mathf.Sign(oldBounds.center.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(oldBounds.center.z));
+            float wall = 8f * (toWall.x + toWall.z); // inner face of that hall wall
+
+            var fresh = (GameObject)PrefabUtility.InstantiatePrefab(asset, old.transform.parent);
+            Undo.RegisterCreatedObjectUndo(fresh, "Kanapa");
+            fresh.name = old.name;
+            fresh.isStatic = old.isStatic;
+            fresh.transform.SetSiblingIndex(old.transform.GetSiblingIndex());
+            // Turn the backrest (the highest part) towards the wall, keeping the model's own root rotation.
+            fresh.transform.rotation = asset.transform.localRotation;
+            Vector3 back = BackDirection(fresh);
+            fresh.transform.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(back, toWall, Vector3.up), Vector3.up) * fresh.transform.rotation;
+            FitHeight(fresh, SofaHeight);
+
+            var b = RenderBounds(fresh);
+            Vector3 target = oldBounds.center;
+            if (toWall.x != 0f) target.x = wall - toWall.x * (WallTrimClearance + b.extents.x);
+            else target.z = wall - toWall.z * (WallTrimClearance + b.extents.z);
+            fresh.transform.position += new Vector3(target.x - b.center.x, 0f, target.z - b.center.z);
+            AddBoxCollider(fresh);
+            Undo.DestroyObjectImmediate(old);
+        }
+        Undo.CollapseUndoOperations(group);
+        Undo.SetCurrentGroupName("Podmień sofy");
+        EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log("[Casino] Podmieniono sofy: " + targets.Count + ". Zapisz scenę.");
+    }
+
+    /// <summary>Horizontal direction from the model's centre to its highest vertices (the backrest), in world space.</summary>
+    static Vector3 BackDirection(GameObject go)
+    {
+        var b = RenderBounds(go);
+        Vector3 sum = Vector3.zero; int n = 0;
+        foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+        {
+            if (mf.sharedMesh == null) continue;
+            var m = mf.transform.localToWorldMatrix;
+            foreach (var v in mf.sharedMesh.vertices)
+            {
+                var w = m.MultiplyPoint3x4(v);
+                if (w.y > b.min.y + b.size.y * 0.85f) { sum += w; n++; }
+            }
+        }
+        Vector3 d = n > 0 ? sum / n - b.center : Vector3.back;
+        d.y = 0f;
+        // Snap to the nearest horizontal axis: the sofa is modelled square to its axes.
+        return Mathf.Abs(d.x) > Mathf.Abs(d.z) ? new Vector3(Mathf.Sign(d.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(d.z));
+    }
+
     // The old PolyHaven instance itself, or a plain copy of it (the builders duplicated the plant).
     static bool IsTarget(GameObject go, Swap swap)
     {

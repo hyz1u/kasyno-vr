@@ -10,7 +10,7 @@ using UnityEngine;
 /// Texas Hold'em (2 hole cards, any 5 of 7) or Omaha Hold'em (4 hole cards, exactly 2 + 3 from the board).
 /// Blinds 5/10, bets of 10 before the turn and 20 on the turn and river, at most 4 bets per round.
 /// The table buttons (<see cref="PressButton"/>) call the public On...Pressed methods.
-/// The first time the player walks up to a variant, its rules are shown on a panel closed with X.
+/// The first time the player walks up to a variant, its rules are shown on a panel closed with any controller button.
 /// </summary>
 public class PokerTable : MonoBehaviour
 {
@@ -57,7 +57,7 @@ public class PokerTable : MonoBehaviour
     [SerializeField] TMP_Text raiseButtonLabel;
     [SerializeField] FloatingPanel popup;
     [SerializeField] FloatingPanel rulesPanel;
-    [Tooltip("Larger panel for the end-of-hand summary (closed with X or after a while); falls back to the pop-up.")]
+    [Tooltip("Larger panel for the end-of-hand summary (closed with any button or after a while); falls back to the pop-up.")]
     [SerializeField] FloatingPanel resultPanel;
     [SerializeField] float resultSeconds = 15f;
     [Tooltip("Headset camera; falls back to Camera.main.")]
@@ -457,8 +457,7 @@ public class PokerTable : MonoBehaviour
     static List<Card> OrderForDisplay(List<Card> cards) =>
         cards.OrderByDescending(c => cards.Count(o => o.rank == c.rank)).ThenByDescending(c => c.rank).ToList();
 
-    static string CardsText(IEnumerable<Card> cards) =>
-        string.Join(" ", cards.Select(c => (c.IsRed ? "<color=#FF6A5A>" : "<color=#FFFFFF>") + c + "</color>"));
+    static string CardsText(IEnumerable<Card> cards) => CardView.Text(cards);
 
     // ------------------------------------------------------------ chips
 
@@ -502,43 +501,9 @@ public class PokerTable : MonoBehaviour
         boardViews.Clear();
     }
 
-    GameObject SpawnCard(Card card, bool faceUp)
-    {
-        var root = new GameObject("Card " + card);
-        root.transform.SetParent(cardHolder, false);
+    GameObject SpawnCard(Card card, bool faceUp) => CardView.Spawn(card, faceUp, cardHolder, cardSize, cardFront, cardBack, cardFont);
 
-        var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        body.name = "Body";
-        Destroy(body.GetComponent<Collider>());
-        body.transform.SetParent(root.transform, false);
-        body.transform.localScale = new Vector3(cardSize.x, 0.002f, cardSize.y);
-        body.transform.localPosition = new Vector3(0f, 0.001f, 0f);
-
-        var face = new GameObject("Face").AddComponent<TextMeshPro>();
-        face.transform.SetParent(root.transform, false);
-        face.transform.localPosition = new Vector3(0f, 0.0025f, 0f);
-        face.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); // lying face up, top edge away from the player
-        face.rectTransform.sizeDelta = cardSize * 0.9f;
-        if (cardFont != null) face.font = cardFont;
-        face.fontSize = 0.36f;
-        face.alignment = TextAlignmentOptions.Center;
-        face.textWrappingMode = TextWrappingModes.NoWrap;
-        face.lineSpacing = -20f;
-        face.fontStyle = FontStyles.Bold;
-
-        SetFaceUp(root, card, faceUp);
-        return root;
-    }
-
-    void SetFaceUp(GameObject view, Card card, bool faceUp)
-    {
-        var body = view.transform.Find("Body").GetComponent<Renderer>();
-        body.sharedMaterial = faceUp ? cardFront : cardBack;
-        var face = view.GetComponentInChildren<TextMeshPro>(true);
-        face.gameObject.SetActive(faceUp);
-        face.text = card.RankText + "\n<size=140%>" + card.SuitText + "</size>";
-        face.color = card.IsRed ? new Color(0.8f, 0.05f, 0.1f) : new Color(0.05f, 0.05f, 0.08f);
-    }
+    void SetFaceUp(GameObject view, Card card, bool faceUp) => CardView.SetFaceUp(view, card, faceUp, cardFront, cardBack);
 
     void LayoutHole(Seat s)
     {
@@ -588,8 +553,7 @@ public class PokerTable : MonoBehaviour
             botLabels[i].text = text;
         }
         if (potLabel != null)
-            potLabel.text = VariantName + "\n<color=#FFD24A>Pula: " + pot + " żet.</color>" +
-                            "\n<size=70%>Twoje żetony: " + TokenManager.Tokens + "</size>";
+            potLabel.text = VariantName + "\n<color=#FFD24A>Pula: " + pot + " żet.</color>";
     }
 
     void OnTokensChanged(int _) => RefreshLabels();

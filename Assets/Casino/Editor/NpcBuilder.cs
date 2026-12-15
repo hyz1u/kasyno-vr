@@ -23,9 +23,7 @@ static class NpcBuilder
         root.position = new Vector3(7.0f, 0f, 0.6f);
         root.rotation = Quaternion.Euler(0f, -90f, 0f);
 
-        var look = new Look(new Color(0.9f, 0.72f, 0.6f), new Color(0.18f, 0.11f, 0.06f),
-                            new Color(0.95f, 0.95f, 0.93f), new Color(0.08f, 0.08f, 0.1f), new Color(0.05f, 0.05f, 0.05f),
-                            bartender: true);
+        var look = StaffLook;
         Person(root, "Person", Vector3.zero, Quaternion.identity, look, seated: false);
 
         // Name tag above the head; text faces its local -Z, i.e. the guests at the counter.
@@ -37,5 +35,17 @@ static class NpcBuilder
         EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
         Selection.activeGameObject = root.gameObject;
         Debug.Log("[Casino] Barman Radek stoi za barem. Zapisz scenę.", root);
+    }
+
+    [MenuItem("Casino/Popraw ręce siedzących postaci")]
+    static void FixArms()
+    {
+        Undo.IncrementCurrentGroup();
+        int group = Undo.GetCurrentGroup();
+        int count = FixSeatedArms();
+        Undo.CollapseUndoOperations(group);
+        Undo.SetCurrentGroupName("Popraw ręce postaci");
+        EditorSceneManager.MarkSceneDirty(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
+        Debug.Log("[Casino] Połączono ręce siedzących postaci: " + count + ". Zapisz scenę.");
     }
 }

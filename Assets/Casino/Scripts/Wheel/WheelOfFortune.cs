@@ -129,6 +129,7 @@ public class WheelOfFortune : MonoBehaviour
     void Awake()
     {
         block = new MaterialPropertyBlock();
+        MarqueeLights.EmissiveCopies(bulbs);
         // Ticks come from the pointer, where the pegs hit it.
         tickSource = CasinoAudio.CreateSource(pointer != null ? pointer.gameObject : gameObject);
         if (pointer != null) pointerRest = pointer.localRotation;

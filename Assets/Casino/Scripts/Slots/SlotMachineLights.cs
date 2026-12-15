@@ -23,7 +23,11 @@ public class SlotMachineLights : MonoBehaviour
     float celebrateUntil;
     bool jackpot;
 
-    void Awake() => block = new MaterialPropertyBlock();
+    void Awake()
+    {
+        block = new MaterialPropertyBlock();
+        MarqueeLights.EmissiveCopies(bulbs); // otherwise the emission set below does not show
+    }
 
     void OnEnable()
     {

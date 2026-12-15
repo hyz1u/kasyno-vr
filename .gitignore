@@ -16,7 +16,6 @@
 .vscode/
 .idea/
 .gradle/
-.vsconfig
 
 *.csproj
 *.unityproj
@@ -53,3 +52,5 @@ Thumbs.db
 # Oryginaly dzwiekow w katalogu glownym (gra uzywa kopii z Assets/Casino/Resources/Audio)
 /ding.mp3
 /wygrana.mp3
+/vsconfig
+/CREDITS.MD

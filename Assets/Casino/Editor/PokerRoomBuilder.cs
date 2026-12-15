@@ -24,8 +24,8 @@ static class PokerRoomBuilder
     // Seats go clockwise seen from above (to the player's left first), as play does.
     static readonly Vector3[] BotSeats = { new Vector3(-1.45f, 0f, 0.05f), new Vector3(0f, 0f, 1.05f), new Vector3(1.45f, 0f, 0.05f) };
     static readonly Vector3[] BotCards = { new Vector3(-0.8f, Surface, 0.08f), new Vector3(0f, Surface, 0.52f), new Vector3(0.8f, Surface, 0.08f) };
-    static readonly string[] BotNames = { "Dominik", "Kacper", "Mateusz" };
-    static readonly Look[] BotLooks =
+    internal static readonly string[] BotNames = { "Dominik", "Kacper", "Mateusz" };
+    internal static readonly Look[] BotLooks =
     {
         new Look(new Color(0.93f, 0.76f, 0.64f), new Color(0.25f, 0.15f, 0.08f), new Color(0.15f, 0.3f, 0.65f), new Color(0.12f, 0.12f, 0.16f), new Color(0.1f, 0.07f, 0.05f)),
         new Look(new Color(0.87f, 0.68f, 0.55f), new Color(0.07f, 0.06f, 0.05f), new Color(0.2f, 0.5f, 0.25f), new Color(0.3f, 0.25f, 0.2f), new Color(0.05f, 0.05f, 0.05f)),
@@ -55,6 +55,7 @@ static class PokerRoomBuilder
         var root = new GameObject(RootName).transform;
         Undo.RegisterCreatedObjectUndo(root.gameObject, "Pokój z pokerem");
         BuildRoom(root, Room);
+        BlackjackRoomBuilder.CutPokerDoorway(); // the blackjack room behind the east wall, if it is built
 
         float cx = 12.7f;
         Vector3 texas = new Vector3(cx, 0f, 0f), omaha = new Vector3(cx, 0f, -5.5f);
@@ -89,16 +90,19 @@ static class PokerRoomBuilder
         Debug.Log("[Casino] Zbudowano pokój z pokerem (drzwi we wschodniej ścianie kasyna). Zapisz scenę.", root);
     }
 
-    [MenuItem("Casino/Pokaż ponownie zasady pokera (reset)")]
+    [MenuItem("Casino/Pokaż ponownie zasady gier (reset)")]
     static void ResetRules()
     {
         PlayerPrefs.DeleteKey("Casino_PokerRulesSeen_" + PokerTable.Variant.TexasHoldem);
         PlayerPrefs.DeleteKey("Casino_PokerRulesSeen_" + PokerTable.Variant.OmahaHoldem);
+        PlayerPrefs.DeleteKey("Casino_BlackjackRulesSeen_" + BlackjackTable.Variant.Classic);
+        PlayerPrefs.DeleteKey("Casino_BlackjackRulesSeen_" + BlackjackTable.Variant.European);
+        PlayerPrefs.DeleteKey("Casino_RouletteRulesSeen");
         PlayerPrefs.Save();
-        Debug.Log("[Casino] Zasady pokera pokażą się znowu przy pierwszym podejściu do stołu.");
+        Debug.Log("[Casino] Zasady pokera, blackjacka i ruletki pokażą się znowu przy pierwszym podejściu do stołu.");
     }
 
-    static void WallSign(Transform parent, string name, Vector3 pos, float rotY, string text)
+    internal static void WallSign(Transform parent, string name, Vector3 pos, float rotY, string text)
     {
         var holder = Group(name, parent);
         holder.position = pos;
@@ -216,7 +220,7 @@ static class PokerRoomBuilder
     }
 
     /// <summary>A chair with a seated person on it and a name tag turned towards the player.</summary>
-    static TMP_Text BuildBot(Transform table, string name, Vector3 seat, Look look, Vector3 playerEye)
+    internal static TMP_Text BuildBot(Transform table, string name, Vector3 seat, Look look, Vector3 playerEye)
     {
         var bot = Group(name, table);
         bot.localPosition = seat;
