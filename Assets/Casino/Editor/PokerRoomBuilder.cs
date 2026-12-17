@@ -61,8 +61,7 @@ static class PokerRoomBuilder
         Vector3 texas = new Vector3(cx, 0f, 0f), omaha = new Vector3(cx, 0f, -5.5f);
 
         var lights = Group("Lighting", root);
-        PointLight(lights, new Vector3(9.8f, 3.7f, Room.doorZ));
-        PointLight(lights, new Vector3(15.6f, 3.7f, Room.doorZ));
+        ChandelierLight(lights, new Vector3(cx, 0f, Room.doorZ));
         SpotLight(lights, "Texas Table Light", texas + Vector3.up * 3.75f, texas + Vector3.up * 0.8f, 75f, 8f, false);
         SpotLight(lights, "Omaha Table Light", omaha + Vector3.up * 3.75f, omaha + Vector3.up * 0.8f, 75f, 8f, false);
 
@@ -98,8 +97,13 @@ static class PokerRoomBuilder
         PlayerPrefs.DeleteKey("Casino_BlackjackRulesSeen_" + BlackjackTable.Variant.Classic);
         PlayerPrefs.DeleteKey("Casino_BlackjackRulesSeen_" + BlackjackTable.Variant.European);
         PlayerPrefs.DeleteKey("Casino_RouletteRulesSeen");
+        PlayerPrefs.DeleteKey("Casino_BaccaratRulesSeen_" + BaccaratTable.Variant.PuntoBanco);
+        PlayerPrefs.DeleteKey("Casino_BaccaratRulesSeen_" + BaccaratTable.Variant.CheminDeFer);
+        PlayerPrefs.DeleteKey("Casino_CrapsRulesSeen");
+        PlayerPrefs.DeleteKey("Casino_PlinkoRulesSeen");
+        PlayerPrefs.DeleteKey("Casino_RacingRulesSeen");
         PlayerPrefs.Save();
-        Debug.Log("[Casino] Zasady pokera, blackjacka i ruletki pokażą się znowu przy pierwszym podejściu do stołu.");
+        Debug.Log("[Casino] Zasady wszystkich gier stołowych pokażą się znowu przy pierwszym podejściu do stołu.");
     }
 
     internal static void WallSign(Transform parent, string name, Vector3 pos, float rotY, string text)

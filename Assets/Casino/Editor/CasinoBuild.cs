@@ -62,7 +62,8 @@ static class CasinoBuild
         {
             var toSplit = new List<Transform>();
             foreach (Transform t in trims.transform)
-                if (Mathf.Abs(t.position.x - wallX) < 0.6f && t.localScale.z > DoorWidth * 2f && t.position.y < DoorHeight) toSplit.Add(t);
+                if (Mathf.Abs(t.position.x - wallX) < 0.6f && t.position.y < DoorHeight &&
+                    t.position.z - t.localScale.z / 2f < gapMin && t.position.z + t.localScale.z / 2f > gapMax) toSplit.Add(t); // runs across the doorway
             foreach (var t in toSplit)
             {
                 float h = t.localScale.z / 2f;
@@ -81,6 +82,109 @@ static class CasinoBuild
                 if (Mathf.Abs(t.position.x - wallX) < 0.6f && Mathf.Abs(t.position.z - doorZ) < DoorWidth / 2f + 0.2f) remove.Add(t.gameObject);
             foreach (var go in remove) Undo.DestroyObjectImmediate(go);
         }
+    }
+
+    /// <summary>
+    /// Like <see cref="CutDoorway"/>, for a wall running along X (a north or south wall, e.g. "Wheel Room/Room/Wall_North"):
+    /// splits it into _West, _Lintel and _East around a doorway at <paramref name="doorX"/> and gaps the trims along it.
+    /// Does nothing when the doorway was already cut.
+    /// </summary>
+    public static void CutDoorwayAlongX(string wallPath, float doorX, string trimPath)
+    {
+        var wallGo = GameObject.Find(wallPath);
+        if (wallGo == null) return;
+        var wall = wallGo.transform;
+        string baseName = wall.name;
+        float gapMin = doorX - DoorWidth / 2f, gapMax = doorX + DoorWidth / 2f;
+        float half = wall.localScale.x / 2f;
+        float xMin = wall.position.x - half, xMax = wall.position.x + half;
+
+        SetSpanX(Duplicate(wall, baseName + "_West"), xMin, gapMin);
+        var lintel = Duplicate(wall, baseName + "_Lintel");
+        SetSpanX(lintel, gapMin, gapMax);
+        lintel.position = new Vector3(lintel.position.x, (DoorHeight + RoomHeight) / 2f, lintel.position.z);
+        lintel.localScale = new Vector3(lintel.localScale.x, RoomHeight - DoorHeight, lintel.localScale.z);
+        Undo.RecordObject(wall.gameObject, "Drzwi");
+        Undo.RecordObject(wall, "Drzwi");
+        wall.name = baseName + "_East";
+        SetSpanX(wall, gapMax, xMax);
+
+        float wallZ = wall.position.z;
+        var trims = GameObject.Find(trimPath);
+        if (trims == null) return;
+        var toSplit = new List<Transform>();
+        foreach (Transform t in trims.transform)
+            if (Mathf.Abs(t.position.z - wallZ) < 0.6f && t.position.y < DoorHeight &&
+                t.position.x - t.localScale.x / 2f < gapMin && t.position.x + t.localScale.x / 2f > gapMax) toSplit.Add(t);
+        foreach (var t in toSplit)
+        {
+            float h = t.localScale.x / 2f;
+            float a = t.position.x - h, b = t.position.x + h;
+            SetSpanX(Duplicate(t, t.name), a, gapMin);
+            Undo.RecordObject(t, "Drzwi");
+            SetSpanX(t, gapMax, b);
+        }
+    }
+
+    static void SetSpanX(Transform t, float xMin, float xMax)
+    {
+        t.position = new Vector3((xMin + xMax) / 2f, t.position.y, t.position.z);
+        t.localScale = new Vector3(xMax - xMin, t.localScale.y, t.localScale.z);
+    }
+
+    /// <summary>
+    /// A side room whose doorway is in its south wall (that wall belongs to the room in front of it and is cut with
+    /// <see cref="CutDoorwayAlongX"/>): floor, ceiling, west, east and north walls, door frame and wall trims.
+    /// </summary>
+    public static void BuildRoomSouthDoor(Transform root, float xMin, float xMax, float zMin, float zMax, float doorX)
+    {
+        var shell = Group("Room", root);
+        float x0 = xMin - 0.2f, x1 = xMax + 0.2f, z0 = zMin - 0.2f, z1 = zMax + 0.2f;
+        float cx = (x0 + x1) / 2f, cz = (z0 + z1) / 2f;
+        var floor = Box("Floor", shell, new Vector3(cx, -0.1f, cz), new Vector3(x1 - x0, 0.2f, z1 - z0), Mat("Casino_Floor"));
+        floor.AddComponent<TeleportationArea>();
+        Box("Ceiling", shell, new Vector3(cx, RoomHeight + 0.1f, cz), new Vector3(x1 - x0, 0.2f, z1 - z0), Mat("Casino_Ceiling"));
+        Box("Wall_West", shell, new Vector3(xMin - 0.1f, RoomHeight / 2f, cz), new Vector3(0.2f, RoomHeight, z1 - z0), Mat("Casino_Wall"));
+        Box("Wall_East", shell, new Vector3(xMax + 0.1f, RoomHeight / 2f, cz), new Vector3(0.2f, RoomHeight, z1 - z0), Mat("Casino_Wall"));
+        Box("Wall_North", shell, new Vector3(cx, RoomHeight / 2f, zMax + 0.1f), new Vector3(x1 - x0, RoomHeight, 0.2f), Mat("Casino_Wall"));
+
+        var frame = Group("Doorway", root);
+        var gold = Mat("Slot_Trim");
+        float fz = zMin - 0.1f, gapMin = doorX - DoorWidth / 2f, gapMax = doorX + DoorWidth / 2f;
+        float jambT = FrameThickness + 0.01f;
+        Box("Jamb_W", frame, new Vector3(gapMin - 0.01f + jambT / 2f, DoorHeight / 2f, fz), new Vector3(jambT, DoorHeight, 0.26f), gold, false);
+        Box("Jamb_E", frame, new Vector3(gapMax + 0.01f - jambT / 2f, DoorHeight / 2f, fz), new Vector3(jambT, DoorHeight, 0.26f), gold, false);
+        Box("Head", frame, new Vector3(doorX, DoorHeight - (FrameThickness - 0.01f) / 2f, fz), new Vector3(DoorWidth + 0.02f, FrameThickness + 0.01f, 0.26f), gold, false);
+
+        var trims = Group("Wall Trim", root);
+        foreach (var p in Profiles)
+        {
+            TrimRun(trims, p, new Vector3(xMin, 0, zMin), new Vector3(xMin, 0, zMax), Vector3.right);
+            TrimRun(trims, p, new Vector3(xMax, 0, zMin), new Vector3(xMax, 0, zMax), Vector3.left);
+            TrimRun(trims, p, new Vector3(xMin, 0, zMax), new Vector3(xMax, 0, zMax), Vector3.back);
+            if (p.y < DoorHeight)
+            {
+                TrimRun(trims, p, new Vector3(xMin, 0, zMin), new Vector3(gapMin - 0.01f, 0, zMin), Vector3.forward);
+                TrimRun(trims, p, new Vector3(gapMax + 0.01f, 0, zMin), new Vector3(xMax, 0, zMin), Vector3.forward);
+            }
+            else TrimRun(trims, p, new Vector3(xMin, 0, zMin), new Vector3(xMax, 0, zMin), Vector3.forward);
+        }
+    }
+
+    /// <summary>Door sign (a copy of the kitchen sign) over a doorway in a wall running along X, read from the -Z side.</summary>
+    public static void SouthSideDoorSign(string objectName, string text, float doorX, float wallFaceZ)
+    {
+        if (GameObject.Find("Casino Decor/" + objectName) != null) return;
+        var kitchenSign = GameObject.Find("Casino Decor/Kitchen Sign");
+        if (kitchenSign == null || kitchenSign.GetComponent<TMP_Text>() == null) return;
+        var sign = Object.Instantiate(kitchenSign, kitchenSign.transform.parent);
+        sign.name = objectName;
+        sign.transform.position = new Vector3(doorX, DoorSignY, wallFaceZ - 0.04f);
+        sign.transform.rotation = Quaternion.identity; // read by someone looking north (+Z)
+        var tmp = sign.GetComponent<TMP_Text>();
+        tmp.text = text;
+        StyleDoorSign(tmp);
+        Undo.RegisterCreatedObjectUndo(sign, "Szyld");
     }
 
     static Transform Duplicate(Transform source, string name)
@@ -176,6 +280,19 @@ static class CasinoBuild
         var l = go.AddComponent<Light>();
         l.type = LightType.Point; l.range = range; l.intensity = intensity;
         l.color = new Color(1f, 0.85f, 0.65f); l.shadows = LightShadows.None;
+    }
+
+    /// <summary>Height of the light inside a chandelier copied from the casino (its ring and bulbs hang at 3.6 m).</summary>
+    public const float ChandelierLightY = 3.45f;
+
+    /// <summary>
+    /// The room light, placed in the chandelier (whose pivot stands on the floor at <paramref name="chandelierFloorPos"/>),
+    /// so the light comes from it and not from a spot on the ceiling elsewhere. One light lights a side room.
+    /// </summary>
+    public static void ChandelierLight(Transform parent, Vector3 chandelierFloorPos, float range = 11f, float intensity = 8f)
+    {
+        PointLight(parent, chandelierFloorPos + Vector3.up * ChandelierLightY, range, intensity);
+        parent.GetChild(parent.childCount - 1).name = "Chandelier Light";
     }
 
     public static void SpotLight(Transform parent, string name, Vector3 pos, Vector3 target, float angle, float intensity, bool shadows)

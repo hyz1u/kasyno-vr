@@ -68,13 +68,13 @@ static class BlackjackRoomBuilder
         var root = new GameObject(RootName).transform;
         Undo.RegisterCreatedObjectUndo(root.gameObject, "Pokój z blackjackiem");
         BuildRoom(root, Room);
+        BaccaratRoomBuilder.CutBlackjackDoorway(); // the baccarat room behind the east wall, if it is built
 
         float cx = Room.CenterX;
         Vector3 classic = new Vector3(cx, 0f, 0f), european = new Vector3(cx, 0f, -5.5f);
 
         var lights = Group("Lighting", root);
-        PointLight(lights, new Vector3(Room.xMin + 1.6f, 3.7f, Room.doorZ));
-        PointLight(lights, new Vector3(Room.xMax - 0.8f, 3.7f, Room.doorZ));
+        ChandelierLight(lights, new Vector3(cx, 0f, Room.doorZ));
         SpotLight(lights, "Classic Table Light", classic + Vector3.up * 3.75f, classic + Vector3.up * 0.8f, 75f, 8f, false);
         SpotLight(lights, "European Table Light", european + Vector3.up * 3.75f, european + Vector3.up * 0.8f, 75f, 8f, false);
 

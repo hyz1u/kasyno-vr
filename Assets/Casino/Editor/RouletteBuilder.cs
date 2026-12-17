@@ -23,7 +23,14 @@ static class RouletteBuilder
 
     // Table space: the player stands at -Z, the long axis is X and the wheel is at +X.
     const float Surface = 0.806f;
-    static readonly Vector3 WheelCenter = new Vector3(0.82f, Surface, 0.05f);
+    // The wheel is built at its real size (45 cm radius) and scaled up so the ball and the numbers read well in VR.
+    const float WheelScale = 1.4f, WheelRadius = 0.45f * WheelScale;
+    static readonly Vector3 WheelCenter = new Vector3(0.30f + 0.08f + WheelRadius, Surface, 0.1f); // 8 cm right of the layout
+    // Table extent along X: the layout end on the left, the wheel plus a margin on the right.
+    const float TableMinX = -1.375f;
+    static float TableMaxX => WheelCenter.x + WheelRadius + 0.08f;
+    static float TableLength => TableMaxX - TableMinX;
+    static float TableMidX => (TableMinX + TableMaxX) / 2f;
     static readonly Vector3 PlayerSpot = new Vector3(-0.45f, 0f, -1.05f);
     const float FarExtra = 0.18f;
 
@@ -55,21 +62,22 @@ static class RouletteBuilder
 
         // ---- table body
         var body = Group("Body", root);
-        foreach (float x in new[] { -0.85f, 0.85f })
+        foreach (float x in new[] { TableMinX + 0.5f, TableMidX, TableMaxX - 0.5f })
             Box("Pedestal", body, new Vector3(x, 0.37f, 0f), new Vector3(0.4f, 0.74f, 0.7f), Mat("Deco_BlackGloss"), false, true);
         // The far side is 18 cm deeper than the near side: the last numbers and the bets are printed there.
-        Box("Rim", body, new Vector3(0f, 0.77f, FarExtra / 2f), new Vector3(2.75f, 0.06f, 1.32f + FarExtra), Mat("Deco_DarkWood"), false, true);
-        Box("Felt", body, new Vector3(0f, Surface - 0.003f, FarExtra / 2f), new Vector3(2.6f, 0.006f, 1.18f + FarExtra), felt, false, true);
-        Box("Arm Rest", body, new Vector3(0f, 0.825f, -0.635f), new Vector3(2.75f, 0.05f, 0.07f), Mat("Deco_Velvet"), false, true);
+        Box("Rim", body, new Vector3(TableMidX, 0.77f, FarExtra / 2f), new Vector3(TableLength, 0.06f, 1.32f + FarExtra), Mat("Deco_DarkWood"), false, true);
+        Box("Felt", body, new Vector3(TableMidX, Surface - 0.003f, FarExtra / 2f), new Vector3(TableLength - 0.15f, 0.006f, 1.18f + FarExtra), felt, false, true);
+        Box("Arm Rest", body, new Vector3(TableMidX, 0.825f, -0.635f), new Vector3(TableLength, 0.05f, 0.07f), Mat("Deco_Velvet"), false, true);
         var col = new GameObject("Collider").AddComponent<BoxCollider>();
         col.transform.SetParent(body, false);
-        col.center = new Vector3(0f, 0.4f, FarExtra / 2f);
-        col.size = new Vector3(2.75f, 0.8f, 1.32f + FarExtra);
+        col.center = new Vector3(TableMidX, 0.4f, FarExtra / 2f);
+        col.size = new Vector3(TableLength, 0.8f, 1.32f + FarExtra);
         col.gameObject.isStatic = true;
 
         // ---- wheel
         var wheel = Group("Wheel", root);
         wheel.localPosition = WheelCenter;
+        wheel.localScale = Vector3.one * WheelScale;
         Transform rotor, ball;
         BuildWheel(wheel, red, black, green, out rotor, out ball);
 
@@ -85,14 +93,14 @@ static class RouletteBuilder
         Lines(CellX(13) - CellW / 2f, LayoutRight, gridBottom, NearRowZ + 2.5f * RowH);
         Lines(CellX(12) - CellW / 2f, CellX(1) + CellW / 2f, OutsideZ - SmallRowH / 2f, gridBottom);
 
-        var spots = new List<RouletteBetSpot>();
+        var spots = new List<BetSpot>();
         void Cell(int spot, string text, float x, float z, float w, float h, Material m, float fontSize, Color textColor)
         {
             var go = Box("Spot " + text.Replace("\n", " "), layout, new Vector3(x, Surface + 0.0025f, z),
                          new Vector3(w - Gap, 0.003f, h - Gap), m, true, true);
             go.isStatic = false; // the hover tint changes its material properties
             go.AddComponent<XRSimpleInteractable>();
-            var bs = go.AddComponent<RouletteBetSpot>();
+            var bs = go.AddComponent<BetSpot>();
             var so = new SerializedObject(bs);
             so.FindProperty("table").objectReferenceValue = comp;
             so.FindProperty("spot").intValue = spot;
@@ -152,7 +160,7 @@ static class RouletteBuilder
 
         // ---- croupier next to the wheel
         var look = StaffLook;
-        Vector3 croupierPos = new Vector3(0.82f, 0f, 0.98f + FarExtra);
+        Vector3 croupierPos = new Vector3(WheelCenter.x, 0f, 0.98f + FarExtra);
         Person(root, "Croupier", croupierPos, Quaternion.Euler(0f, 180f, 0f), look, seated: false);
         Vector3 tagPos = croupierPos + Vector3.up * 1.98f;
         var tag = Text("Croupier Tag", root, tagPos, Quaternion.LookRotation(tagPos - (PlayerSpot + Vector3.up * 1.6f)),

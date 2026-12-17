@@ -6,14 +6,14 @@ using UnityEngine;
 
 /// <summary>
 /// European roulette (single zero, 37 pockets) played for casino tokens.
-/// The player picks a chip value, points at fields of the layout to bet (<see cref="RouletteBetSpot"/>), then presses
+/// The player picks a chip value, points at fields of the layout to bet (<see cref="BetSpot"/>), then presses
 /// SPIN: the wheel speeds up, the ball runs around the track against it, slows down, drops over the apron, bounces
 /// over the frets and settles in the winning pocket. The result is announced on the pop-up and on the board.
 /// Bets: 0-36 straight (35:1), columns and dozens (2:1), 1-18 / even / red / black / odd / 19-36 (1:1).
 /// On zero every bet except a straight bet on 0 loses.
 /// The geometry is built by "Casino/Zbuduj stół do ruletki".
 /// </summary>
-public class RouletteTable : MonoBehaviour
+public class RouletteTable : MonoBehaviour, IBetTable
 {
     /// <summary>Pocket order around a European wheel, clockwise seen from above.</summary>
     public static readonly int[] WheelOrder =
@@ -58,7 +58,7 @@ public class RouletteTable : MonoBehaviour
     [SerializeField] Material[] chipMaterials;
     [SerializeField] Material dollyMaterial;
     [SerializeField] int maxBetPerSpot = 500;
-    [SerializeField] RouletteBetSpot[] spots;
+    [SerializeField] BetSpot[] spots;
 
     [Header("Displays")]
     [SerializeField] TMP_Text boardLabel;
@@ -384,14 +384,14 @@ public class RouletteTable : MonoBehaviour
         chipStacks[spot] = ChipStack.Build(chipHolder, FieldTop(field), transform.rotation, amount, chipValues, chipMaterials, font);
     }
 
-    RouletteBetSpot FindSpot(int spot)
+    BetSpot FindSpot(int spot)
     {
         if (spots == null) return null;
         foreach (var s in spots) if (s != null && s.Spot == spot) return s;
         return null;
     }
 
-    static Vector3 FieldTop(RouletteBetSpot field)
+    static Vector3 FieldTop(BetSpot field)
     {
         var t = field.transform;
         return t.position + t.up * (t.lossyScale.y / 2f + 0.0005f);

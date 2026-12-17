@@ -46,10 +46,10 @@ static class WheelRoomBuilder
         var root = new GameObject(RootName).transform;
         Undo.RegisterCreatedObjectUndo(root.gameObject, "Pokój z kołem fortuny");
         BuildRoom(root, Room);
+        CrapsRoomBuilder.CutWheelDoorway(); // the craps room behind the north wall, if it is built
 
         var lights = Group("Lighting", root);
-        PointLight(lights, new Vector3(-10.2f, 3.7f, Room.doorZ));
-        PointLight(lights, new Vector3(-13.4f, 3.7f, Room.doorZ));
+        ChandelierLight(lights, new Vector3(-11.4f, 0f, Room.doorZ));
         SpotLight(lights, "Wheel Spotlight", new Vector3(-12.4f, 3.75f, Room.doorZ), new Vector3(Room.xMin, 1.9f, Room.doorZ), 55f, 10f, true);
 
         var decor = Group("Decor", root);
@@ -58,15 +58,9 @@ static class WheelRoomBuilder
             new Vector3(-14.6f, 0f, Room.zMax - 0.6f), new Vector3(-14.6f, 0f, Room.zMin + 0.6f),
             new Vector3(-8.8f, 0f, Room.zMax - 0.6f), new Vector3(-8.8f, 0f, Room.zMin + 0.6f),
         });
-        BuildCarpet(decor);
-
-        // Odds board on the north wall, to the player's right when facing the wheel.
-        var oddsWall = Group("Odds Board", root);
-        oddsWall.position = new Vector3(-12.9f, 0f, Room.zMax); // local -Z faces into the room
-        var oddsLabel = WallBoard("Board", oddsWall, new Vector3(0f, 1.75f, 0f), new Vector2(1.3f, 1.6f), "SZANSE");
-
-        BuildWheel(root, oddsLabel, InfoPopup());
+        BuildWheel(root, OddsBoard(root), InfoPopup());
         DoorSign(Room, "Wheel Sign", "KOŁO FORTUNY");
+        CarpetBuilder.BuildCarpet(); // the red carpet from the hall, on to the craps room if it is built
 
         Undo.CollapseUndoOperations(group);
         Undo.SetCurrentGroupName("Zbuduj pokój z kołem fortuny");
@@ -85,15 +79,43 @@ static class WheelRoomBuilder
         Debug.Log("[Casino] Odświeżono segmenty koła fortuny. Zapisz scenę.", wheel);
     }
 
-    static void BuildCarpet(Transform decor)
+    /// <summary>
+    /// Odds board on the wheel's own wall, to the left of the wheel as seen from the room, above the gold wall rail
+    /// (1.02 m) and below the crown moulding (3.86 m). The north wall has the doorway to the craps room.
+    /// </summary>
+    static TMP_Text OddsBoard(Transform root)
     {
-        var carpet = Group("Carpet Runner", decor);
-        float x0 = Room.xMax, x1 = -13.6f, cx = (x0 + x1) / 2f, len = x0 - x1, z = Room.doorZ;
-        Box("Runner", carpet, new Vector3(cx, 0f, z), new Vector3(len, 0.01f, 1.4f), Mat("Deco_Runner"), false);
-        Box("Border_L", carpet, new Vector3(cx, 0.01f, z - 0.72f), new Vector3(len, 0.01f, 0.06f), Mat("Slot_Trim"), false);
-        Box("Border_R", carpet, new Vector3(cx, 0.01f, z + 0.72f), new Vector3(len, 0.01f, 0.06f), Mat("Slot_Trim"), false);
-        Box("Border_End", carpet, new Vector3(x1, 0.01f, z), new Vector3(0.06f, 0.01f, 1.5f), Mat("Slot_Trim"), false);
+        var oddsWall = Group("Odds Board", root);
+        oddsWall.position = new Vector3(Room.xMin, 0f, -4.65f);
+        oddsWall.rotation = Quaternion.Euler(0f, -90f, 0f); // local -Z faces into the room
+        var label = WallBoard("Board", oddsWall, new Vector3(0f, 2.5f, 0f), new Vector2(1.45f, 2.1f), "SZANSE");
+        label.fontSizeMin = 0.3f;
+        label.fontSizeMax = 1.2f;
+        return label;
     }
+
+    [MenuItem("Casino/Przenieś tablicę szans koła fortuny")]
+    static void MoveOddsBoardMenu()
+    {
+        var root = GameObject.Find(RootName);
+        var wheel = Object.FindAnyObjectByType<WheelOfFortune>(FindObjectsInactive.Include);
+        if (root == null || wheel == null) { Debug.LogError("[Casino] Brak pokoju z kołem fortuny."); return; }
+        Undo.IncrementCurrentGroup();
+        int group = Undo.GetCurrentGroup();
+        var old = root.transform.Find("Odds Board");
+        if (old != null) Undo.DestroyObjectImmediate(old.gameObject);
+        var label = OddsBoard(root.transform);
+        Undo.RegisterCreatedObjectUndo(label.transform.parent.parent.gameObject, "Tablica szans");
+        var so = new SerializedObject(wheel);
+        Undo.RecordObject(wheel, "Tablica szans");
+        so.FindProperty("oddsLabel").objectReferenceValue = label;
+        so.ApplyModifiedProperties();
+        Undo.CollapseUndoOperations(group);
+        Undo.SetCurrentGroupName("Przenieś tablicę szans");
+        EditorSceneManager.MarkSceneDirty(root.scene);
+        Debug.Log("[Casino] Tablica szans wisi teraz na ścianie z kołem, po jego lewej stronie. Zapisz scenę.");
+    }
+
 
     // ---------------------------------------------------------------- wheel
 

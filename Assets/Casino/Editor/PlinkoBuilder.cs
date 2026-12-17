@@ -21,7 +21,8 @@ static class PlinkoBuilder
     const float MachineScale = 1.32f;
     static readonly Vector3 Position = new Vector3(0f, 0f, 8.0f - 0.08f - 0.325f * MachineScale);
     static readonly Vector3 SignPosition = new Vector3(0f, 3.38f, 0.6f); // the KASYNO marquee hangs over the middle of the hall
-    static readonly Vector3 PlayerSpot = new Vector3(0f, 0f, -1.15f);
+    const float ConsoleZ = -0.125f * MachineScale - 0.75f; // pedestal (40 cm deep) ~55 cm in front of the machine
+    static readonly Vector3 PlayerSpot = new Vector3(0f, 0f, ConsoleZ - 0.65f);
 
     // Board: peg row 0 at BoardOrigin (machine space), the board face at local z = 0 of the "Board" group.
     static readonly Vector3 BoardOrigin = new Vector3(0f, 2.0f, -0.02f);
@@ -121,32 +122,33 @@ static class PlinkoBuilder
         SetArray(lso.FindProperty("bulbs"), bulbs);
         lso.ApplyModifiedPropertiesWithoutUndo();
 
-        // ---- console with the buttons and the status
+        // ---- console with the buttons and the status, about half a metre in front of the machine
+        // On the panel (tilted towards the player) the texts lie nearer to the player than the buttons, so the
+        // buttons never hide them: status at the front edge, then the button labels, then the buttons.
         var console = Group("Console", root);
-        console.localPosition = new Vector3(0f, 0f, -0.125f * MachineScale - 0.45f);
-        Box("Pedestal", console, new Vector3(0f, 0.42f, 0f), new Vector3(0.6f, 0.84f, 0.28f), Mat("Slot_Body"), true, true);
+        console.localPosition = new Vector3(0f, 0f, ConsoleZ);
+        Box("Pedestal", console, new Vector3(0f, 0.42f, 0f), new Vector3(0.9f, 0.84f, 0.4f), Mat("Slot_Body"), true, true);
         var top = Group("Top", console);
-        top.localPosition = new Vector3(0f, 0.86f, -0.02f);
-        top.localRotation = Quaternion.Euler(-15f, 0f, 0f); // tilted towards the player
-        Box("Panel", top, Vector3.zero, new Vector3(0.78f, 0.04f, 0.36f), Mat("Slot_Dark"), false, true);
+        top.localPosition = new Vector3(0f, 0.87f, -0.02f);
+        top.localRotation = Quaternion.Euler(-15f, 0f, 0f);
+        Box("Panel", top, Vector3.zero, new Vector3(1.1f, 0.04f, 0.52f), Mat("Slot_Dark"), false, true);
         // The trim sits 5 mm lower than the panel, so their tops are not in one plane (that flickered).
-        Box("Panel Trim", top, new Vector3(0f, -0.005f, 0f), new Vector3(0.8f, 0.04f, 0.38f), gold, false, true);
+        Box("Panel Trim", top, new Vector3(0f, -0.005f, 0f), new Vector3(1.12f, 0.04f, 0.54f), gold, false, true);
         var flat = Quaternion.Euler(90f, 0f, 0f);
         TMP_Text betLabel = null;
         TMP_Text AddButton(string id, string text, float x, Material cap, UnityEngine.Events.UnityAction action)
         {
-            Button(top, id, new Vector3(x, 0.022f, 0.04f), 1.4f, cap, action);
-            var l = Text(id + " Label", top, new Vector3(x, 0.0215f, -0.1f), flat, new Vector2(0.22f, 0.07f), 0.45f,
+            Button(top, id, new Vector3(x, 0.022f, 0.1f), 1.6f, cap, action);
+            var l = Text(id + " Label", top, new Vector3(x, 0.0215f, -0.06f), flat, new Vector2(0.28f, 0.08f), 0.5f,
                          new Color(1f, 0.85f, 0.4f), TextAlignmentOptions.Center, text);
             l.enableAutoSizing = true; l.fontSizeMin = 0.06f;
             return l;
         }
-        AddButton("Rules Button", "ZASADY", -0.25f, chrome, comp.OnRulesPressed);
+        AddButton("Rules Button", "ZASADY", -0.34f, chrome, comp.OnRulesPressed);
         betLabel = AddButton("Bet Button", "ZAKŁAD\n10", 0f, Mat("Exchange_ButtonGold"), comp.OnBetPressed);
-        AddButton("Drop Button", "UPUŚĆ", 0.25f, Mat("Exchange_ButtonGreen"), comp.OnDropPressed);
+        AddButton("Drop Button", "UPUŚĆ", 0.34f, Mat("Exchange_ButtonGreen"), comp.OnDropPressed);
 
-        // Status on the far strip of the console, above the buttons.
-        var status = Text("Status", top, new Vector3(0f, 0.0215f, 0.135f), flat, new Vector2(0.74f, 0.075f), 0.4f,
+        var status = Text("Status", top, new Vector3(0f, 0.0215f, -0.19f), flat, new Vector2(1.0f, 0.09f), 0.5f,
                           Color.white, TextAlignmentOptions.Center, "Zakład: 10 żet.");
         status.enableAutoSizing = true; status.fontSizeMin = 0.04f;
 
@@ -173,6 +175,7 @@ static class PlinkoBuilder
         so.ApplyModifiedPropertiesWithoutUndo();
 
         BuildHangingSign();
+        CarpetBuilder.BuildCarpet(); // the red carpet runs on to the console
 
         Undo.CollapseUndoOperations(group);
         Undo.SetCurrentGroupName("Zbuduj plinko i szyld KASYNO");

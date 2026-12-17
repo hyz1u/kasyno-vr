@@ -2,15 +2,22 @@ using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
+/// <summary>A game whose layout has betting fields (<see cref="BetSpot"/>): roulette, craps.</summary>
+public interface IBetTable
+{
+    void PlaceBet(int spot);
+}
+
 /// <summary>
-/// One betting field of the roulette layout. Point at it (or touch it) and press the trigger to put a chip on it;
-/// the field lights up while the controller points at it.
+/// One betting field of a table layout (roulette, craps). Point at it (or touch it) and press the trigger to put a
+/// chip on it; the field lights up while the controller points at it.
 /// </summary>
 [RequireComponent(typeof(XRSimpleInteractable))]
-public class RouletteBetSpot : MonoBehaviour
+public class BetSpot : MonoBehaviour
 {
-    [SerializeField] RouletteTable table;
-    [Tooltip("Bet index, see RouletteTable (0-36 numbers, 37-39 columns, 40-42 dozens, 43-48 even-money bets).")]
+    [Tooltip("The game (a component implementing IBetTable).")]
+    [SerializeField] MonoBehaviour table;
+    [Tooltip("Bet index, defined by the game (e.g. RouletteTable: 0-36 numbers, 37-39 columns, 40-42 dozens, 43-48 even-money bets).")]
     [SerializeField] int spot;
     [SerializeField] Renderer field;
     [SerializeField] Color hoverTint = new Color(1.6f, 1.6f, 1.3f, 1f);
@@ -47,7 +54,7 @@ public class RouletteBetSpot : MonoBehaviour
 
     void OnSelect(SelectEnterEventArgs args)
     {
-        if (table != null) table.PlaceBet(spot);
+        if (table is IBetTable game) game.PlaceBet(spot);
     }
 
     void OnHoverEnter(HoverEnterEventArgs args) { hovers++; Tint(true); }
