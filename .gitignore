@@ -52,5 +52,23 @@ Thumbs.db
 # Oryginaly dzwiekow w katalogu glownym (gra uzywa kopii z Assets/Casino/Resources/Audio)
 /ding.mp3
 /wygrana.mp3
-.vsconfig
-CREDITS.md
+
+# Zalecenia Visual Studio (lokalne). Plik byl sledzony - usuniety z indeksu przez git rm --cached, zostaje na dysku.
+/.vsconfig
+
+# Lista autorow modeli - lokalna, nie w repozytorium (decyzja autora)
+/CREDITS.md
+
+# Zrzuty ekranu z narzedzi edytora (MCP for Unity zapisuje je domyslnie tutaj)
+/Assets/Screenshots/
+/Assets/Screenshots.meta
+
+# Kopie zapasowe i pliki tymczasowe narzedzi
+*.blend1
+*.orig
+*.bak
+/.utmp/
+
+# Logi i zrzuty awarii
+*.log
+mono_crash.*

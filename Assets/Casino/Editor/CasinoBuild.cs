@@ -142,7 +142,7 @@ static class CasinoBuild
         float x0 = xMin - 0.2f, x1 = xMax + 0.2f, z0 = zMin - 0.2f, z1 = zMax + 0.2f;
         float cx = (x0 + x1) / 2f, cz = (z0 + z1) / 2f;
         var floor = Box("Floor", shell, new Vector3(cx, -0.1f, cz), new Vector3(x1 - x0, 0.2f, z1 - z0), Mat("Casino_Floor"));
-        floor.AddComponent<TeleportationArea>();
+        floor.AddComponent<TeleportationArea>().interactionLayers = UnityEngine.XR.Interaction.Toolkit.InteractionLayerMask.GetMask("Teleport"); // only the teleport arc lands here
         Box("Ceiling", shell, new Vector3(cx, RoomHeight + 0.1f, cz), new Vector3(x1 - x0, 0.2f, z1 - z0), Mat("Casino_Ceiling"));
         Box("Wall_West", shell, new Vector3(xMin - 0.1f, RoomHeight / 2f, cz), new Vector3(0.2f, RoomHeight, z1 - z0), Mat("Casino_Wall"));
         Box("Wall_East", shell, new Vector3(xMax + 0.1f, RoomHeight / 2f, cz), new Vector3(0.2f, RoomHeight, z1 - z0), Mat("Casino_Wall"));
@@ -209,7 +209,7 @@ static class CasinoBuild
         float cx = (x0 + x1) / 2f, cz = (z0 + z1) / 2f;
 
         var floor = Box("Floor", shell, new Vector3(cx, -0.1f, cz), new Vector3(x1 - x0, 0.2f, z1 - z0), Mat("Casino_Floor"));
-        floor.AddComponent<TeleportationArea>();
+        floor.AddComponent<TeleportationArea>().interactionLayers = UnityEngine.XR.Interaction.Toolkit.InteractionLayerMask.GetMask("Teleport"); // only the teleport arc lands here
         Box("Ceiling", shell, new Vector3(cx, RoomHeight + 0.1f, cz), new Vector3(x1 - x0, 0.2f, z1 - z0), Mat("Casino_Ceiling"));
         float farX = r.doorOnEast ? r.xMin - 0.1f : r.xMax + 0.1f;
         Box(r.doorOnEast ? "Wall_West" : "Wall_East", shell, new Vector3(farX, RoomHeight / 2f, cz), new Vector3(0.2f, RoomHeight, z1 - z0), Mat("Casino_Wall"));

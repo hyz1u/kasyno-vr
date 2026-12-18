@@ -38,7 +38,9 @@ public class GameGuide : MonoBehaviour
         sb.Append("<b><color=#FFD24A>Sterowanie</color></b>\n");
         sb.Append("• <b>Przyciski i pola</b> - wskaż je promieniem z kontrolera i naciśnij spust (albo dotknij dłonią).\n");
         sb.Append("• <b>Chwytanie</b> - przycisk chwytu (grip) na boku kontrolera.\n");
-        sb.Append("• <b>Ruch</b> - gałką lewego kontrolera chodzisz, prawą obracasz się; możesz też teleportować się, wskazując podłogę.\n");
+        sb.Append("• <b>Teleport</b> - wychyl gałkę do przodu, wyceluj łuk w podłogę i puść. Turkusowe kółko przy grze ustawi cię od razu przodem do stołu.\n");
+        sb.Append("• <b>Obrót</b> - gałka w lewo lub w prawo (o 45°), do tyłu - odwrót.\n");
+        sb.Append("• <b>Menu</b> (zapis, wczytanie, blink / dash, płynny chód) - przycisk menu na kontrolerze albo przycisk MENU na lodówce.\n");
         sb.Append("• Na nadgarstku widzisz swój portfel: <color=#7CFC7C>dolary</color> i <color=#FFD24A>żetony</color>.\n\n");
 
         sb.Append("<b><color=#FFD24A>Jak zarobić pieniądze</color></b>\n");
@@ -50,6 +52,7 @@ public class GameGuide : MonoBehaviour
         sb.Append("• Drzwiami z kuchni wejdziesz do sali głównej. W kasie przy barze <b>BAR • ŻETONY</b> kupisz żetony (1 żeton = $1) i wymienisz je z powrotem na dolary.\n");
         sb.Append("• W sali: automaty, ruletka i plinko. Po lewej pokój z kołem fortuny, a z niego w prawo pokój z crapsem (kości). ")
           .Append("Po prawej pokój z pokerem, za nim blackjack, a dalej baccarat. Na lewo od baru - wyścigi konne.\n");
+        sb.Append("• Zaraz za drzwiami z kuchni stoi <b>drogowskaz</b> i <b>PLAN KASYNA</b> - pokażą ci drogę do każdej gry.\n");
         sb.Append("• Przy każdej grze jest przycisk <b>ZASADY</b>.\n\n");
 
         sb.Append("<color=#B0B0B0>Ten poradnik otworzysz ponownie dużym przyciskiem na boku lodówki.</color>");

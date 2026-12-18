@@ -14,7 +14,7 @@ using UnityEngine;
 /// slow-downs that still brings it home in that order, so the lead changes during the race. The screen shows the
 /// current order with each horse's odds and the progress. A winning bet pays stake x (odds + 1).
 /// </summary>
-public class HorseRace : MonoBehaviour, IBetTable
+public class HorseRace : MonoBehaviour, IBetTable, ICasinoGame
 {
     public const int HorseCount = 6;
 
@@ -80,6 +80,8 @@ public class HorseRace : MonoBehaviour, IBetTable
     MaterialPropertyBlock block;
 
     int Stake => stakes[Mathf.Clamp(stakeIndex, 0, stakes.Length - 1)];
+    public string GameTitle => "Wyścigi konne";
+    public bool RoundInProgress => racing || bets.Sum() > 0;
     public static string OddsText(int o) => o + ":1";
 
     void Awake()
@@ -176,9 +178,10 @@ public class HorseRace : MonoBehaviour, IBetTable
             if (rowBets != null && i < rowBets.Length) rowBets[i].text = bets[i] > 0 ? bets[i] + " żet." : "";
         }
         if (totalLabel != null) totalLabel.text = bets.Sum() + " żet.";
+        // Fixed font size (no auto-size on the label) and fixed line breaks, so the text looks the same for every stake.
         if (infoLabel != null)
             infoLabel.text = "Stawka: <color=#7A1E1E><b>" + Stake + " żet.</b></color>  (przycisk STAWKA na pulpicie)\n\n" +
-                             "Wskaż konia na ekranie i naciśnij spust - stawiasz na niego stawkę. Możesz obstawić kilka koni.\n" +
+                             "Wskaż konia na ekranie i naciśnij spust -\nstawiasz na niego stawkę.\nMożesz obstawić kilka koni.\n" +
                              "Wygrana: stawka x (kurs + 1).\n\nNaciśnij <b>START WYŚCIGU</b> na pulpicie.\n\n" +
                              "<size=80%>Ostatnio wygrywali: " + (winners.Count == 0 ? "-" : string.Join(", ", winners)) + "</size>";
     }

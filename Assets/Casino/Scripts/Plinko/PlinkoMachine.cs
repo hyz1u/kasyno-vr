@@ -11,7 +11,7 @@ using UnityEngine;
 /// a fixed number of tokens or a fixed amount of dollars. Several balls may be falling at once.
 /// The geometry is built by "Casino/Zbuduj plinko i szyld KASYNO".
 /// </summary>
-public class PlinkoMachine : MonoBehaviour
+public class PlinkoMachine : MonoBehaviour, ICasinoGame
 {
     public enum PrizeType { Multiplier, Tokens, Money }
 
@@ -88,6 +88,8 @@ public class PlinkoMachine : MonoBehaviour
     public Prize[] Prizes => prizes;
     public int Rows => rows;
     int Bet => betSizes[Mathf.Clamp(betIndex, 0, betSizes.Length - 1)];
+    public string GameTitle => "Plinko";
+    public bool RoundInProgress => ballsInPlay > 0;
 
     /// <summary>
     /// Middle slots pay little, the edges a lot. Fixed token and dollar prizes sit in between.

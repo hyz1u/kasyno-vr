@@ -11,7 +11,7 @@ using UnityEngine;
 /// The geometry is built by the "Casino/Zbuduj pokój z kołem fortuny" menu; after changing the prizes
 /// run "Casino/Odśwież segmenty koła fortuny".
 /// </summary>
-public class WheelOfFortune : MonoBehaviour
+public class WheelOfFortune : MonoBehaviour, ICasinoGame
 {
     public enum PrizeType { Money, Tokens }
 
@@ -88,6 +88,8 @@ public class WheelOfFortune : MonoBehaviour
 
     public bool IsSpinning { get; private set; }
     public int SpinCost => spinCost;
+    public string GameTitle => "Koło fortuny";
+    public bool RoundInProgress => IsSpinning;
     public Prize[] Prizes => prizes;
     public Transform Disc => wheel;
 

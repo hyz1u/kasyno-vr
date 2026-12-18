@@ -12,7 +12,7 @@ using UnityEngine;
 /// The table buttons (<see cref="PressButton"/>) call the public On...Pressed methods.
 /// The first time the player walks up to a variant, its rules are shown on a panel closed with any controller button.
 /// </summary>
-public class PokerTable : MonoBehaviour
+public class PokerTable : MonoBehaviour, ICasinoGame
 {
     public enum Variant { TexasHoldem, OmahaHoldem }
 
@@ -83,6 +83,9 @@ public class PokerTable : MonoBehaviour
     Transform cardHolder;
     int dealer = -1;
     int pot, currentBet, betsThisRound, street;
+    // The player's chips for this hand, fixed when it is dealt: tokens bought meanwhile do not join the hand, and
+    // tokens spent or cashed out meanwhile do not make the player all-in for free (a call they cannot pay folds).
+    int humanStack;
     bool handRunning, awaitingPlayer, showingRules;
     bool sessionActive; // the player has dealt at least one hand since walking up to the table
     PokerMove? playerMove;
@@ -91,6 +94,8 @@ public class PokerTable : MonoBehaviour
     bool Omaha => variant == Variant.OmahaHoldem;
     int HoleCount => Omaha ? 4 : 2;
     string VariantName => Omaha ? "Omaha Hold'em" : "Texas Hold'em";
+    public string GameTitle => "Poker " + VariantName;
+    public bool RoundInProgress => handRunning;
     string RulesKey => "Casino_PokerRulesSeen_" + variant;
 
     void Awake()
@@ -193,6 +198,7 @@ public class PokerTable : MonoBehaviour
             yield break;
         }
         handRunning = true;
+        humanStack = TokenManager.Tokens;
 
         ClearTable();
         bool newSession = !sessionActive;
@@ -322,9 +328,7 @@ public class PokerTable : MonoBehaviour
         {
             case PokerMove.Fold:
                 if (toCall == 0) goto case PokerMove.CheckCall; // never fold when checking is free
-                s.folded = true;
-                s.lastAction = "Pas";
-                foreach (var v in s.views) v.SetActive(false);
+                Fold(s, "Pas");
                 break;
 
             case PokerMove.CheckCall:
@@ -332,13 +336,14 @@ public class PokerTable : MonoBehaviour
                 else
                 {
                     int paid = Pay(s, toCall);
-                    s.lastAction = s.allIn ? "All-in " + paid : "Sprawdza " + paid;
+                    if (!s.folded) s.lastAction = s.allIn ? "All-in " + paid : "Sprawdza " + paid;
                 }
                 break;
 
             case PokerMove.Raise:
                 bool opening = currentBet == 0;
                 Pay(s, currentBet + betSize - s.roundBet);
+                if (s.folded) break;
                 if (s.roundBet > currentBet)
                 {
                     currentBet = s.roundBet;
@@ -461,19 +466,36 @@ public class PokerTable : MonoBehaviour
 
     // ------------------------------------------------------------ chips
 
-    int Stack(Seat s) => s.human ? TokenManager.Tokens : s.botStack;
+    int Stack(Seat s) => s.human ? humanStack : s.botStack;
 
     int Pay(Seat s, int amount)
     {
         int paid = Mathf.Min(amount, Stack(s));
         if (paid <= 0) { if (Stack(s) == 0) s.allIn = true; return 0; }
-        if (s.human) TokenManager.TrySpend(paid);
+        if (s.human)
+        {
+            if (!TokenManager.TrySpend(paid))
+            {
+                // The tokens left the wallet during the hand (another game, the cashier): the player folds.
+                Fold(s, "Pas (brak żetonów)");
+                Popup("Brakuje ci żetonów na tę stawkę - pasujesz.\n<size=80%>Żetony wydane w trakcie rozdania nie wracają na stół.</size>");
+                return 0;
+            }
+            humanStack -= paid;
+        }
         else s.botStack -= paid;
         s.roundBet += paid;
         s.totalBet += paid;
         pot += paid;
         if (Stack(s) == 0) s.allIn = true;
         return paid;
+    }
+
+    void Fold(Seat s, string action)
+    {
+        s.folded = true;
+        s.lastAction = action;
+        foreach (var v in s.views) v.SetActive(false);
     }
 
     void Post(Seat s, int amount, string what)

@@ -12,7 +12,7 @@ using UnityEngine;
 /// </list>
 /// Symbols show as icons (materials) on the reel strip, falling back to their text label.
 /// </summary>
-public class SlotMachine : MonoBehaviour
+public class SlotMachine : MonoBehaviour, ICasinoGame
 {
     [System.Serializable]
     public class Symbol
@@ -67,6 +67,8 @@ public class SlotMachine : MonoBehaviour
     public bool IsSpinning { get; private set; }
     public int Bet => bet;
     public string MachineName => machineName;
+    public string GameTitle => "Automat " + machineName;
+    public bool RoundInProgress => IsSpinning;
     public int ReelCount => reels != null ? reels.Length : 0;
     public Symbol[] Symbols => symbols;
     public int PairMultiplier => pairMultiplier;

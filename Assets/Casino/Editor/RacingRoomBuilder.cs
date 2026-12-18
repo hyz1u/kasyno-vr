@@ -51,6 +51,11 @@ static class RacingRoomBuilder
         var root = new GameObject(RootName).transform;
         Undo.RegisterCreatedObjectUndo(root.gameObject, "Pokój z wyścigami");
         BuildRoom(root, Room);
+        // The room reaches past the casino's north wall (z 8.2): its west wall there is not the casino's east wall,
+        // so that stretch needs its own piece (the room's north wall covers the corner).
+        var shell = root.Find("Room");
+        Box("Wall_West_North", shell, new Vector3(Room.xMin - 0.1f, RoomHeight / 2f, (8.2f + Room.zMax) / 2f),
+            new Vector3(0.2f, RoomHeight, Room.zMax - 8.2f), Mat("Casino_Wall"));
 
         float cx = Room.CenterX, cz = Room.CenterZ;
         var lights = Group("Lighting", root);
@@ -189,7 +194,10 @@ static class RacingRoomBuilder
         Rect("Total Box", betting, rightCx, 0.62f, rightW - 0.6f, 0.55f, 0.006f, dark);
         var total = Label("Total", betting, rightCx, 0.62f, rightW - 0.8f, 0.45f, 0.01f, 2.2f, white, TextAlignmentOptions.Center, "0 żet.");
         total.fontStyle = FontStyles.Bold;
-        var info = Label("Info", betting, rightCx, -0.55f, rightW - 0.3f, 1.65f, 0.008f, 1.8f, darkText, TextAlignmentOptions.TopLeft, "");
+        // Fixed size: with auto-size the text grew or shrank as the stake (5 ... 100) changed the line breaks.
+        var info = Label("Info", betting, rightCx, -0.55f, rightW - 0.3f, 1.65f, 0.008f, 1.3f, darkText, TextAlignmentOptions.TopLeft, "");
+        info.enableAutoSizing = false;
+        info.fontSize = 1.3f;
 
         // ---- race overlay: current order with odds, the leader and the progress
         var raceUi = Group("Race UI", screenRoot);

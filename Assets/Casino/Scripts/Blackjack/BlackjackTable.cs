@@ -16,7 +16,7 @@ using UnityEngine;
 /// Both: 6 decks, the croupier stands on every 17, blackjack pays 3:2, one split, split aces get one card each.
 /// The table buttons (<see cref="PressButton"/>) call the public On...Pressed methods.
 /// </summary>
-public class BlackjackTable : MonoBehaviour
+public class BlackjackTable : MonoBehaviour, ICasinoGame
 {
     public enum Variant { Classic, European }
 
@@ -90,6 +90,8 @@ public class BlackjackTable : MonoBehaviour
 
     bool European => variant == Variant.European;
     string VariantName => European ? "Blackjack europejski" : "Blackjack klasyczny";
+    public string GameTitle => VariantName;
+    public bool RoundInProgress => handRunning;
     string RulesKey => "Casino_BlackjackRulesSeen_" + variant;
     int Bet => betSizes[Mathf.Clamp(betIndex, 0, betSizes.Length - 1)];
 
@@ -290,6 +292,12 @@ public class BlackjackTable : MonoBehaviour
                 var move = playerMove.Value;
                 if (move == Move.Double && !canDouble) { Popup(DoubleRefusal(hand)); continue; }
                 if (move == Move.Split && !canSplit) { Popup("Rozdzielić możesz tylko dwie karty o tej samej wartości (raz na rozdanie)."); continue; }
+                // The extra stake is taken now: tokens may have been spent elsewhere while the table waited.
+                if ((move == Move.Double || move == Move.Split) && !TokenManager.TrySpend(hand.bet))
+                {
+                    Popup("Za mało żetonów - potrzebujesz jeszcze " + hand.bet + " żet.");
+                    continue;
+                }
                 RefreshButtons(null);
 
                 switch (move)
@@ -302,7 +310,6 @@ public class BlackjackTable : MonoBehaviour
                         hand.done = true;
                         break;
                     case Move.Double:
-                        TokenManager.TrySpend(hand.bet);
                         hand.bet *= 2;
                         hand.doubled = true;
                         RebuildChips(hand);
@@ -328,9 +335,9 @@ public class BlackjackTable : MonoBehaviour
         return "W blackjacku europejskim podwajasz tylko przy 9, 10 lub 11.";
     }
 
+    /// <summary>Splits the pair into two hands; the second stake has already been taken.</summary>
     IEnumerator Split(Hand hand)
     {
-        TokenManager.TrySpend(hand.bet);
         var second = NewHand(hand.anchor, "Ty", hand.bet);
         second.fromSplit = hand.fromSplit = true;
         second.splitAces = hand.splitAces = hand.cards[0].rank == 14;
@@ -413,7 +420,7 @@ public class BlackjackTable : MonoBehaviour
         if (IsBlackjack(h))
         {
             if (dealerBj) { why = "Ty i krupier macie blackjacka - remis, stawka wraca."; return Outcome.Push; }
-            why = "Blackjack (as + karta za 10) wypłaca 3 do 2."; return Outcome.Blackjack;
+            why = "Blackjack (as + karta za 10) wypłaca 3 do 2" + (h.bet % 2 == 1 ? " (zaokrąglone w dół do pełnego żetonu)." : "."); return Outcome.Blackjack;
         }
         if (dealerBj)
         {
@@ -625,6 +632,7 @@ public class BlackjackTable : MonoBehaviour
         sb.Append("   <color=#FFD24A>ROZDZIEL</color> - dwie karty o tej samej wartości grają jako dwie ręce (druga stawka).\n");
         sb.Append("<b>3.</b> Krupier dobiera do 17 i staje. Kto bliżej 21, wygrywa.\n\n");
         sb.Append("<b>Wypłaty:</b> wygrana 1 do 1, blackjack 3 do 2, remis - stawka wraca.\n");
+        sb.Append("<color=#B0B0B0>Wypłatę 3 do 2 zaokrąglamy w dół do pełnego żetonu (stawka 5 → +7).</color>\n");
         if (European)
             sb.Append("<b>Wersja europejska:</b> krupier bierze drugą kartę dopiero po graczach. ")
               .Append("Jeśli ma blackjacka, zabiera też podwojone i rozdzielone stawki.\n");

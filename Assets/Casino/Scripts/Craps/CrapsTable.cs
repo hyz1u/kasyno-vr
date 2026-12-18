@@ -17,7 +17,7 @@ using UnityEngine;
 /// </list>
 /// Line bets are placed only on the come-out roll and stay until they are decided.
 /// </summary>
-public class CrapsTable : MonoBehaviour, IBetTable
+public class CrapsTable : MonoBehaviour, IBetTable, ICasinoGame
 {
     public const int Pass = 0, DontPass = 1, Field = 2, AnySeven = 3, AnyCraps = 4, SpotCount = 5;
     public static readonly string[] SpotNames = { "LINIA", "PRZECIW LINII", "POLE", "DOWOLNA 7", "DOWOLNE CRAPS" };
@@ -75,6 +75,8 @@ public class CrapsTable : MonoBehaviour, IBetTable
     string status = "Postaw zakład (wskaż pole na stole) i naciśnij RZUĆ.";
 
     int ChipValue => chipValues[Mathf.Clamp(chipIndex, 0, chipValues.Length - 1)];
+    public string GameTitle => "Craps";
+    public bool RoundInProgress => rolling || System.Linq.Enumerable.Sum(stakes) > 0;
 
     /// <summary>Local rotation of a die (in table space) showing <paramref name="value"/> on top, turned by <paramref name="yaw"/>.</summary>
     public static Quaternion FaceUp(int value, float yaw) =>

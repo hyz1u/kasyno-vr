@@ -13,7 +13,7 @@ using UnityEngine;
 /// On zero every bet except a straight bet on 0 loses.
 /// The geometry is built by "Casino/Zbuduj stół do ruletki".
 /// </summary>
-public class RouletteTable : MonoBehaviour, IBetTable
+public class RouletteTable : MonoBehaviour, IBetTable, ICasinoGame
 {
     /// <summary>Pocket order around a European wheel, clockwise seen from above.</summary>
     public static readonly int[] WheelOrder =
@@ -133,6 +133,8 @@ public class RouletteTable : MonoBehaviour, IBetTable
     }
 
     int ChipValue => chipValues[Mathf.Clamp(chipIndex, 0, chipValues.Length - 1)];
+    public string GameTitle => "Ruletka";
+    public bool RoundInProgress => spinning || TotalStake() > 0;
 
     int TotalStake()
     {

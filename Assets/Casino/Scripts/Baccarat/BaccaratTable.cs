@@ -16,7 +16,7 @@ using UnityEngine;
 /// </list>
 /// The table buttons (<see cref="PressButton"/>) call the public On...Pressed methods.
 /// </summary>
-public class BaccaratTable : MonoBehaviour
+public class BaccaratTable : MonoBehaviour, ICasinoGame
 {
     public enum Variant { PuntoBanco, CheminDeFer }
 
@@ -79,6 +79,8 @@ public class BaccaratTable : MonoBehaviour
 
     bool Chemin => variant == Variant.CheminDeFer;
     string VariantName => Chemin ? "Chemin de fer" : "Punto Banco";
+    public string GameTitle => "Baccarat " + VariantName;
+    public bool RoundInProgress => handRunning || stakes[0] + stakes[1] + stakes[2] > 0;
     string RulesKey => "Casino_BaccaratRulesSeen_" + variant;
     int Bet => betSizes[Mathf.Clamp(betIndex, 0, betSizes.Length - 1)];
 
@@ -110,6 +112,14 @@ public class BaccaratTable : MonoBehaviour
             default: return false;
         }
     }
+
+    int CommissionPercent => Mathf.RoundToInt(bankerCommission * 100f);
+
+    /// <summary>
+    /// Commission on a winning BANKIER stake, in whole tokens rounded up (5% of 100 = 5, of 25 = 2, of 5 = 1).
+    /// Integer maths: a float product such as 100 * 0.95f can land just under a whole number.
+    /// </summary>
+    public int Commission(int stake) => (stake * CommissionPercent + 99) / 100;
 
     // ------------------------------------------------------------ lifecycle
 
@@ -292,8 +302,9 @@ public class BaccaratTable : MonoBehaviour
             else if (winner == BetTie) { pay = s; why = "remis - zakład wraca"; }
             else if (winner == area)
             {
-                pay = area == BetBanker ? s + Mathf.FloorToInt(s * (1f - bankerCommission)) : s * 2;
-                why = area == BetBanker ? "1:1 minus " + Mathf.RoundToInt(bankerCommission * 100f) + "% prowizji" : "1:1";
+                int fee = area == BetBanker ? Commission(s) : 0;
+                pay = s * 2 - fee;
+                why = area == BetBanker ? "1:1 minus prowizja " + CommissionPercent + "%: " + fee + " żet." : "1:1";
             }
             else why = "przegrany zakład";
             returned += pay;
@@ -447,7 +458,8 @@ public class BaccaratTable : MonoBehaviour
         {
             sb.Append("<b>1.</b> Przyciskiem <color=#FFD24A>STAWKA</color> wybierz wartość żetonu, potem stawiaj przyciskami <color=#6AA8FF>GRACZ</color>, <color=#FF6A5A>BANKIER</color> lub <color=#7CFC7C>REMIS</color> (możesz na kilka naraz).\n");
             sb.Append("<b>2.</b> Naciśnij <color=#6AA8FF>ROZDAJ</color>. Obie ręce grają według stałych zasad - nic nie musisz decydować.\n");
-            sb.Append("<b>Wypłaty:</b> GRACZ 1:1, BANKIER 1:1 minus 5% prowizji, REMIS 8:1. Przy remisie zakłady na GRACZA i BANKIERA wracają.\n");
+            sb.Append("<b>Wypłaty:</b> GRACZ 1:1, BANKIER 1:1 minus ").Append(CommissionPercent).Append("% prowizji, REMIS 8:1. Przy remisie zakłady na GRACZA i BANKIERA wracają.\n");
+            sb.Append("<color=#B0B0B0>Prowizję zaokrąglamy w górę do pełnego żetonu (od 5 żet. to 1 żet., od 100 żet. - 5).</color>\n");
         }
         sb.Append("\n<b>Trzecia karta:</b> przy 8 lub 9 (naturalna) nikt nie dobiera. Gracz dobiera przy 0-5. Bankier dobiera przy 0-2, ")
           .Append("a przy 3-6 zależy to od trzeciej karty gracza (pokazujemy to w podsumowaniu rozdania).\n");

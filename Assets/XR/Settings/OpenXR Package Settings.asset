@@ -56,7 +56,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 761fdd4502cb7a84e9ec7a2b24f33f37, type: 3}
   m_Name: MicrosoftMotionControllerProfile Standalone
   m_EditorClassIdentifier: Unity.XR.OpenXR::UnityEngine.XR.OpenXR.Features.Interactions.MicrosoftMotionControllerProfile
-  m_enabled: 0
+  m_enabled: 1
   nameUi: Microsoft Motion Controller Profile
   version: 0.0.1
   featureIdInternal: com.unity.openxr.feature.input.microsoftmotioncontroller
@@ -100,7 +100,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e5315f812f023cf4ebf26f7e5d2d70f2, type: 3}
   m_Name: HPReverbG2ControllerProfile Standalone
   m_EditorClassIdentifier: Unity.XR.OpenXR::UnityEngine.XR.OpenXR.Features.Interactions.HPReverbG2ControllerProfile
-  m_enabled: 0
+  m_enabled: 1
   nameUi: HP Reverb G2 Controller Profile
   version: 0.0.1
   featureIdInternal: com.unity.openxr.feature.input.hpreverb
@@ -427,7 +427,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b7365b139f7aec43b23d26b7a48b5a6, type: 3}
   m_Name: MetaQuestTouchPlusControllerProfile Standalone
   m_EditorClassIdentifier: Unity.XR.OpenXR::UnityEngine.XR.OpenXR.Features.Interactions.MetaQuestTouchPlusControllerProfile
-  m_enabled: 0
+  m_enabled: 1
   nameUi: Meta Quest Touch Plus Controller Profile
   version: 0.0.1
   featureIdInternal: com.unity.openxr.feature.input.metaquestplus
@@ -472,27 +472,27 @@ MonoBehaviour:
   m_Name: Standalone
   m_EditorClassIdentifier: Unity.XR.OpenXR::UnityEngine.XR.OpenXR.OpenXRSettings
   features:
-  - {fileID: 6203420014188255324}
-  - {fileID: 3468524545600044536}
-  - {fileID: 3875882266590195221}
-  - {fileID: -4493312113230841378}
-  - {fileID: -5617177940443918581}
-  - {fileID: 8495738041064214625}
   - {fileID: 3017024769261212614}
-  - {fileID: -4916013424578495769}
-  - {fileID: -113048537169783583}
-  - {fileID: -6445971667315419534}
-  - {fileID: -9027734788682047374}
-  - {fileID: -1719522922105886444}
-  - {fileID: 3787006403368420372}
-  - {fileID: -6938685343573242577}
+  - {fileID: 3875882266590195221}
+  - {fileID: 8495738041064214625}
   - {fileID: 2902638851800117306}
-  - {fileID: -6939451770175211264}
-  - {fileID: 2827604805958389177}
-  - {fileID: 7928127701156836876}
-  - {fileID: -7090289015752924154}
   - {fileID: -2826979911359860486}
+  - {fileID: -5617177940443918581}
+  - {fileID: -113048537169783583}
+  - {fileID: -7090289015752924154}
+  - {fileID: -6445971667315419534}
+  - {fileID: -4916013424578495769}
+  - {fileID: 7928127701156836876}
+  - {fileID: 3787006403368420372}
+  - {fileID: -1719522922105886444}
   - {fileID: -1679503423842814996}
+  - {fileID: -6939451770175211264}
+  - {fileID: 3468524545600044536}
+  - {fileID: -9027734788682047374}
+  - {fileID: -6938685343573242577}
+  - {fileID: 6203420014188255324}
+  - {fileID: -4493312113230841378}
+  - {fileID: 2827604805958389177}
   customLoaderName: 
   m_renderMode: 1
   m_latencyOptimization: 0
