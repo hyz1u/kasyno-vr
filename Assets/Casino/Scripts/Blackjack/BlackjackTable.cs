@@ -84,7 +84,8 @@ public class BlackjackTable : MonoBehaviour, ICasinoGame
     Hand dealer;
     Transform holder;
     int betIndex = 1;
-    bool handRunning, showingRules, awaitingPlayer;
+    bool handRunning, awaitingPlayer;
+    RulesGuide rules;
     Move? playerMove;
     bool holeHidden;
 
@@ -92,7 +93,7 @@ public class BlackjackTable : MonoBehaviour, ICasinoGame
     string VariantName => European ? "Blackjack europejski" : "Blackjack klasyczny";
     public string GameTitle => VariantName;
     public bool RoundInProgress => handRunning;
-    string RulesKey => "Casino_BlackjackRulesSeen_" + variant;
+    string RulesKey => "Casino_BlackjackPlayed_" + variant;
     int Bet => betSizes[Mathf.Clamp(betIndex, 0, betSizes.Length - 1)];
 
     // ------------------------------------------------------------ card values
@@ -128,6 +129,7 @@ public class BlackjackTable : MonoBehaviour, ICasinoGame
 
     void Awake()
     {
+        rules = new RulesGuide(rulesPanel, RulesKey, playerSpot, rulesDistance, RulesText);
         if (head == null && Camera.main != null) head = Camera.main.transform;
         holder = new GameObject("Cards").transform;
         holder.SetParent(transform, false);
@@ -140,23 +142,19 @@ public class BlackjackTable : MonoBehaviour, ICasinoGame
 
     void OnEnable()
     {
-        if (rulesPanel != null) rulesPanel.Closed += OnRulesClosed;
+        rules.Enable();
         TokenManager.TokensChanged += OnTokensChanged;
     }
 
     void OnDisable()
     {
-        if (rulesPanel != null) rulesPanel.Closed -= OnRulesClosed;
+        rules.Disable();
         TokenManager.TokensChanged -= OnTokensChanged;
     }
 
     void Update()
     {
-        if (head == null || playerSpot == null || rulesPanel == null || showingRules || rulesPanel.IsVisible) return;
-        if (PlayerPrefs.GetInt(RulesKey, 0) == 1) return;
-        Vector3 d = head.position - playerSpot.position;
-        d.y = 0f;
-        if (d.sqrMagnitude < rulesDistance * rulesDistance) ShowRules();
+        rules.Tick(head);
     }
 
     // ------------------------------------------------------------ buttons
@@ -178,7 +176,7 @@ public class BlackjackTable : MonoBehaviour, ICasinoGame
     public void OnStandPressed() => PlayerChoose(Move.Stand);
     public void OnDoublePressed() => PlayerChoose(Move.Double);
     public void OnSplitPressed() => PlayerChoose(Move.Split);
-    public void OnRulesPressed() => ShowRules();
+    public void OnRulesPressed() => rules.Show();
 
     void PlayerChoose(Move move)
     {
@@ -197,6 +195,7 @@ public class BlackjackTable : MonoBehaviour, ICasinoGame
             yield break;
         }
         handRunning = true;
+        rules.Played();
         if (resultPanel != null) resultPanel.Hide();
         ClearTable();
 
@@ -602,21 +601,6 @@ public class BlackjackTable : MonoBehaviour, ICasinoGame
     }
 
     // ------------------------------------------------------------ rules
-
-    void ShowRules()
-    {
-        if (rulesPanel == null) return;
-        showingRules = true;
-        rulesPanel.Show(RulesText());
-    }
-
-    void OnRulesClosed()
-    {
-        if (!showingRules) return;
-        showingRules = false;
-        PlayerPrefs.SetInt(RulesKey, 1);
-        PlayerPrefs.Save();
-    }
 
     string RulesText()
     {

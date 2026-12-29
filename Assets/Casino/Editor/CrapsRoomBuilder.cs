@@ -247,6 +247,7 @@ static class CrapsRoomBuilder
         s2.FindProperty("chipButtonLabel").objectReferenceValue = chipLabel;
         s2.FindProperty("font").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
         s2.FindProperty("popup").objectReferenceValue = InfoPopup();
+        s2.FindProperty("resultPanel").objectReferenceValue = CrapsResultPanel();
         s2.FindProperty("rulesPanel").objectReferenceValue = RulesPanel();
         s2.FindProperty("playerSpot").objectReferenceValue = spot;
         s2.ApplyModifiedPropertiesWithoutUndo();

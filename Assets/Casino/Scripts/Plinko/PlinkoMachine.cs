@@ -73,7 +73,7 @@ public class PlinkoMachine : MonoBehaviour, ICasinoGame
     [Tooltip("Headset camera; falls back to Camera.main.")]
     [SerializeField] Transform head;
 
-    const string RulesKey = "Casino_PlinkoRulesSeen";
+    const string RulesKey = "Casino_PlinkoPlayed";
     static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
@@ -81,7 +81,7 @@ public class PlinkoMachine : MonoBehaviour, ICasinoGame
     readonly float[] slotFlashUntil = new float[32];
     int betIndex;
     int ballsInPlay;
-    bool showingRules;
+    RulesGuide rules;
     AudioSource tickSource;
     MaterialPropertyBlock block;
 
@@ -132,6 +132,7 @@ public class PlinkoMachine : MonoBehaviour, ICasinoGame
 
     void Awake()
     {
+        rules = new RulesGuide(rulesPanel, RulesKey, playerSpot, rulesDistance, RulesText);
         if (head == null && Camera.main != null) head = Camera.main.transform;
         tickSource = CasinoAudio.CreateSource(board != null ? board.gameObject : gameObject);
         block = new MaterialPropertyBlock();
@@ -143,12 +144,12 @@ public class PlinkoMachine : MonoBehaviour, ICasinoGame
 
     void OnEnable()
     {
-        if (rulesPanel != null) rulesPanel.Closed += OnRulesClosed;
+        rules.Enable();
     }
 
     void OnDisable()
     {
-        if (rulesPanel != null) rulesPanel.Closed -= OnRulesClosed;
+        rules.Disable();
     }
 
     void Update()
@@ -166,11 +167,7 @@ public class PlinkoMachine : MonoBehaviour, ICasinoGame
                 slotRenderers[k].SetPropertyBlock(block);
             }
 
-        if (head == null || playerSpot == null || rulesPanel == null || showingRules || rulesPanel.IsVisible) return;
-        if (PlayerPrefs.GetInt(RulesKey, 0) == 1) return;
-        Vector3 d = head.position - playerSpot.position;
-        d.y = 0f;
-        if (d.sqrMagnitude < rulesDistance * rulesDistance) ShowRules();
+        rules.Tick(head);
     }
 
     // ------------------------------------------------------------ buttons
@@ -180,6 +177,7 @@ public class PlinkoMachine : MonoBehaviour, ICasinoGame
         if (ballsInPlay >= maxBalls) { Popup("Poczekaj, aż kulki spadną (najwyżej " + maxBalls + " naraz)."); return; }
         int bet = Bet;
         if (!TokenManager.TrySpend(bet)) { Popup("Za mało żetonów!\nZakład to " + bet + " żet.\nKup żetony w kasie przy barze."); return; }
+        rules.Played();
         StartCoroutine(DropRoutine(bet));
     }
 
@@ -189,7 +187,7 @@ public class PlinkoMachine : MonoBehaviour, ICasinoGame
         RefreshLabels();
     }
 
-    public void OnRulesPressed() => ShowRules();
+    public void OnRulesPressed() => rules.Show();
 
     // ------------------------------------------------------------ ball
 
@@ -302,21 +300,6 @@ public class PlinkoMachine : MonoBehaviour, ICasinoGame
     void Popup(string text, float seconds = 3.5f)
     {
         if (popup != null) popup.Show(text, seconds);
-    }
-
-    void ShowRules()
-    {
-        if (rulesPanel == null) return;
-        showingRules = true;
-        rulesPanel.Show(RulesText());
-    }
-
-    void OnRulesClosed()
-    {
-        if (!showingRules) return;
-        showingRules = false;
-        PlayerPrefs.SetInt(RulesKey, 1);
-        PlayerPrefs.Save();
     }
 
     string RulesText()

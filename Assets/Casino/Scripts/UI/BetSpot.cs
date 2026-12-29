@@ -39,6 +39,7 @@ public class BetSpot : MonoBehaviour
     void OnEnable()
     {
         interactable.selectEntered.AddListener(OnSelect);
+        interactable.activated.AddListener(OnTrigger);
         interactable.hoverEntered.AddListener(OnHoverEnter);
         interactable.hoverExited.AddListener(OnHoverExit);
     }
@@ -46,13 +47,19 @@ public class BetSpot : MonoBehaviour
     void OnDisable()
     {
         interactable.selectEntered.RemoveListener(OnSelect);
+        interactable.activated.RemoveListener(OnTrigger);
         interactable.hoverEntered.RemoveListener(OnHoverEnter);
         interactable.hoverExited.RemoveListener(OnHoverExit);
         hovers = 0;
         Tint(false);
     }
 
-    void OnSelect(SelectEnterEventArgs args)
+    void OnSelect(SelectEnterEventArgs args) => Bet();
+
+    // The trigger while pointing; a chip is already down when the field is held with the grip or touched.
+    void OnTrigger(ActivateEventArgs args) { if (!interactable.isSelected) Bet(); }
+
+    void Bet()
     {
         if (table is IBetTable game) game.PlaceBet(spot);
     }

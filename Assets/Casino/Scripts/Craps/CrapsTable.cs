@@ -54,13 +54,15 @@ public class CrapsTable : MonoBehaviour, IBetTable, ICasinoGame
     [SerializeField] TMP_Text chipButtonLabel;
     [SerializeField] TMP_FontAsset font;
     [SerializeField] FloatingPanel popup;
+    [Tooltip("Larger, closer panel for the result of a roll; falls back to the pop-up.")]
+    [SerializeField] FloatingPanel resultPanel;
     [SerializeField] float popupSeconds = 6f;
     [SerializeField] FloatingPanel rulesPanel;
     [SerializeField] Transform playerSpot;
     [SerializeField] float rulesDistance = 1.6f;
     [SerializeField] Transform head;
 
-    const string RulesKey = "Casino_CrapsRulesSeen";
+    const string RulesKey = "Casino_CrapsPlayed";
 
     // Local face normals of a die: value i is shown when its normal points up.
     static readonly Vector3[] FaceNormals = { Vector3.zero, Vector3.up, Vector3.right, Vector3.forward, Vector3.back, Vector3.left, Vector3.down };
@@ -70,7 +72,8 @@ public class CrapsTable : MonoBehaviour, IBetTable, ICasinoGame
     readonly List<int> history = new List<int>();
     int chipIndex = 1;
     int point;
-    bool rolling, showingRules;
+    bool rolling;
+    RulesGuide rules;
     AudioSource tickSource;
     string status = "Postaw zakład (wskaż pole na stole) i naciśnij RZUĆ.";
 
@@ -84,27 +87,24 @@ public class CrapsTable : MonoBehaviour, IBetTable, ICasinoGame
 
     void Awake()
     {
+        rules = new RulesGuide(rulesPanel, RulesKey, playerSpot, rulesDistance, RulesText);
         if (head == null && Camera.main != null) head = Camera.main.transform;
         tickSource = CasinoAudio.CreateSource(gameObject);
         UpdatePuck();
         Refresh();
     }
 
-    void OnEnable() { if (rulesPanel != null) rulesPanel.Closed += OnRulesClosed; }
-    void OnDisable() { if (rulesPanel != null) rulesPanel.Closed -= OnRulesClosed; }
+    void OnEnable() { rules.Enable(); }
+    void OnDisable() { rules.Disable(); }
 
     void Update()
     {
-        if (head == null || playerSpot == null || rulesPanel == null || showingRules || rulesPanel.IsVisible) return;
-        if (PlayerPrefs.GetInt(RulesKey, 0) == 1) return;
-        Vector3 d = head.position - playerSpot.position;
-        d.y = 0f;
-        if (d.sqrMagnitude < rulesDistance * rulesDistance) ShowRules();
+        rules.Tick(head);
     }
 
     // ------------------------------------------------------------ buttons
 
-    public void OnRulesPressed() => ShowRules();
+    public void OnRulesPressed() => rules.Show();
 
     public void OnChipPressed()
     {
@@ -149,6 +149,7 @@ public class CrapsTable : MonoBehaviour, IBetTable, ICasinoGame
         int chip = ChipValue;
         if (stakes[spot] + chip > maxBetPerSpot) { Popup("Na jedno pole możesz postawić najwyżej " + maxBetPerSpot + " żet."); return; }
         if (!TokenManager.TrySpend(chip)) { Popup("Za mało żetonów!\nKup żetony w kasie przy barze."); return; }
+        rules.Played();
         stakes[spot] += chip;
         RebuildChips();
         CasinoAudio.PlayTick(tickSource, 0.35f);
@@ -305,10 +306,11 @@ public class CrapsTable : MonoBehaviour, IBetTable, ICasinoGame
         UpdatePuck();
 
         var sb = new StringBuilder();
-        sb.Append("<size=75%>Wypadło</size>\n<size=130%><b>").Append(d1).Append(" + ").Append(d2).Append(" = ").Append(sum).Append("</b></size>\n");
-        sb.Append("<size=70%>").Append(phase).Append("</size>");
-        foreach (var l in lines) sb.Append("\n<size=70%>").Append(l).Append("</size>");
-        Popup(sb.ToString(), popupSeconds);
+        sb.Append("<size=130%><b>").Append(d1).Append(" + ").Append(d2).Append(" = ").Append(sum).Append("</b></size>\n");
+        sb.Append(phase);
+        foreach (var l in lines) sb.Append("\n").Append(l);
+        if (resultPanel != null) resultPanel.Show(sb.ToString(), popupSeconds);
+        else Popup(sb.ToString(), popupSeconds);
         if (won > 0) CasinoAudio.PlayRoundWon(transform.position + Vector3.up);
 
         string net = won > 0 || lost > 0 ? "  " + (won - lost >= 0 ? "+" : "") + (won - lost) + " żet." : "";
@@ -376,21 +378,6 @@ public class CrapsTable : MonoBehaviour, IBetTable, ICasinoGame
     static string StripTags(string s) => System.Text.RegularExpressions.Regex.Replace(s, "<.*?>", "");
 
     // ------------------------------------------------------------ rules
-
-    void ShowRules()
-    {
-        if (rulesPanel == null) return;
-        showingRules = true;
-        rulesPanel.Show(RulesText());
-    }
-
-    void OnRulesClosed()
-    {
-        if (!showingRules) return;
-        showingRules = false;
-        PlayerPrefs.SetInt(RulesKey, 1);
-        PlayerPrefs.Save();
-    }
 
     // Short lines, so the panel's auto-size gives the same font size as the rules of the other games.
     string RulesText()

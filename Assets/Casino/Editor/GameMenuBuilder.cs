@@ -140,15 +140,15 @@ static class GameMenuBuilder
     // Fridge: x -2.85..-2.05, z -13.2..-12.5, 1.9 m high; its front faces the kitchen (+Z). The guide button is on its side.
     static void BuildFridgeButton(Transform root, GameMenu menu)
     {
-        var pos = new Vector3(-2.45f, 1.15f, -12.5f);
+        var pos = new Vector3(-2.45f, 1.45f, -12.5f); // on the freezer door, above the seam at 1.28 m
         var mount = Group("Fridge Menu Button", root);
         mount.position = pos + new Vector3(0f, 0f, 0.001f);
         mount.rotation = Quaternion.Euler(90f, 0f, 0f); // press axis out of the fridge front (+Z)
-        var press = Button(mount, "Menu Button", Vector3.zero, 2.2f, Mat("Slot_Chrome"), null);
+        var press = Button(mount, "Menu Button", Vector3.zero, 2.6f, Mat("Exchange_ButtonGold"), null);
         UnityEventTools.AddPersistentListener(press.onPressed, menu.Open);
-        var label = Text("Menu Label", root, pos + new Vector3(0f, 0.2f, 0.008f), Quaternion.Euler(0f, 180f, 0f), new Vector2(0.5f, 0.15f), 1f,
+        var label = Text("Menu Label", root, pos + new Vector3(0f, 0.27f, 0.008f), Quaternion.Euler(0f, 180f, 0f), new Vector2(0.5f, 0.15f), 1f,
                          new Color(1f, 0.82f, 0.3f), TextAlignmentOptions.Center, "<b>MENU</b>\n<size=55%>zapis, wczytanie, ruch</size>");
         label.enableAutoSizing = true; label.fontSizeMin = 0.1f;
-        Box("Menu Label Plate", root, pos + new Vector3(0f, 0.2f, 0.002f), new Vector3(0.56f, 0.18f, 0.004f), Mat("Slot_Dark"), false);
+        Box("Menu Label Plate", root, pos + new Vector3(0f, 0.27f, 0.002f), new Vector3(0.56f, 0.18f, 0.004f), Mat("Slot_Dark"), false);
     }
 }

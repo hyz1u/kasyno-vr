@@ -27,7 +27,8 @@ using UnityEngine.XR.OpenXR.Features.Interactions;
 /// <item>XR Interaction Toolkit: one XR Interaction Manager, the input actions enabled by the rig's Input Action
 /// Manager, the "Teleport" interaction layer on every floor and teleport interactor, the interaction simulator
 /// only in the editor (tag EditorOnly, and the XRI setting that creates it automatically limited to the editor);</item>
-/// <item>the release build leaves out the tester console (EditorOnly); the test build keeps it and is a development build.</item>
+/// <item>the scene is optimised (<see cref="VrOptimizer"/>): light bulb meshes, fresh occlusion culling;</item>
+/// <item>the tester console in the kitchen is part of every build; the test build is a development build.</item>
 /// </list>
 /// The build lands in Builds/PC VR/ (ignored by git). Problems are listed in the console; errors stop the build.
 /// </summary>
@@ -45,21 +46,21 @@ public static class VRBuildTool
     static void CheckOnly()
     {
         var report = new Report();
-        Prepare(report, testBuild: false, apply: false);
+        Prepare(report, apply: false);
         report.Log("Sprawdzenie buildu VR");
     }
 
     [MenuItem("Casino/Build/Zbuduj grę na gogle (PC VR, Windows)")]
     static void BuildRelease() => Run(testBuild: false);
 
-    [MenuItem("Casino/Build/Zbuduj wersję testową (z konsolą testera)")]
+    [MenuItem("Casino/Build/Zbuduj wersję testową (development)")]
     static void BuildTest() => Run(testBuild: true);
 
     static void Run(bool testBuild)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) { Debug.LogError("[Casino] Zakończ tryb Play przed buildem."); return; }
         var report = new Report();
-        Prepare(report, testBuild, apply: true);
+        Prepare(report, apply: true);
         if (report.errors.Count > 0) { report.Log("Build przerwany"); return; }
         WithProfile(profile => Build(profile, testBuild, report));
     }
@@ -79,7 +80,7 @@ public static class VRBuildTool
         }
     }
 
-    static void Prepare(Report r, bool testBuild, bool apply)
+    static void Prepare(Report r, bool apply)
     {
         // Scene: the build reads the scene file, so it is opened and saved.
         var scene = EditorSceneManager.GetActiveScene();
@@ -93,8 +94,9 @@ public static class VRBuildTool
         Player(r, apply);
         XrManagement(r, apply);
         OpenXr(r, apply);
-        InteractionToolkit(r, apply, testBuild);
+        InteractionToolkit(r, apply);
 
+        if (apply && r.errors.Count == 0) { r.done.Add(VrOptimizer.Optimize()); EditorSceneManager.MarkSceneDirty(scene); }
         if (apply && scene.isDirty) { EditorSceneManager.SaveScene(scene); r.done.Add("scena zapisana"); }
     }
 
@@ -183,7 +185,7 @@ public static class VRBuildTool
         }
     }
 
-    static void InteractionToolkit(Report r, bool apply, bool testBuild)
+    static void InteractionToolkit(Report r, bool apply)
     {
         var managers = UnityEngine.Object.FindObjectsByType<XRInteractionManager>(FindObjectsInactive.Include);
         if (managers.Length == 1) r.done.Add("jeden XR Interaction Manager");
@@ -222,14 +224,13 @@ public static class VRBuildTool
         }
         LimitSimulatorSetting(r, apply);
 
-        // Tester console (free money): only in the test build.
+        // Tester console (free money and tokens): in every build.
         var tester = GameObject.Find("Tester Console");
         if (tester != null)
         {
-            string want = testBuild ? "Untagged" : "EditorOnly";
-            if (!tester.CompareTag(want) && apply) { Undo.RecordObject(tester, "Build"); tester.tag = want; }
-            if (tester.CompareTag(want)) r.done.Add(testBuild ? "konsola testera zostaje (wersja testowa)" : "konsola testera tylko w edytorze");
-            else r.warnings.Add("konsola testera: build ustawi tag " + want);
+            if (tester.CompareTag("EditorOnly") && apply) { Undo.RecordObject(tester, "Build"); tester.tag = "Untagged"; }
+            if (!tester.CompareTag("EditorOnly")) r.done.Add("konsola testera w buildzie");
+            else r.warnings.Add("konsola testera ma tag EditorOnly (build go zdejmie)");
         }
     }
 
@@ -313,7 +314,7 @@ public static class VRBuildTool
     public static void BuildFromCommandLine()
     {
         var report = new Report();
-        Prepare(report, testBuild: false, apply: true);
+        Prepare(report, apply: true);
         if (report.errors.Count > 0) { report.Log("Build przerwany"); EditorApplication.Exit(1); return; }
         var profile = FindProfile();
         if (profile == null) { report.errors.Add("najpierw utwórz profil buildu z menu Casino > Build w edytorze"); report.Log("Build przerwany"); EditorApplication.Exit(1); return; }

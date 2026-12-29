@@ -45,11 +45,12 @@ public class GameGuide : MonoBehaviour
 
         sb.Append("<b><color=#FFD24A>Jak zarobić pieniądze</color></b>\n");
         sb.Append("1. Weź brudny talerz ze stosu <b>BRUDNE</b>.\n");
-        sb.Append("2. Zmocz gąbkę w zlewie i szoruj nią talerz, aż będzie czysty.\n");
-        sb.Append("3. Odłóż czysty talerz na zielone pole <b>ODDAJ CZYSTE</b> - dostajesz <color=#7CFC7C>$").Append(dollarsPerPlate).Append("</color>.\n\n");
+        sb.Append("2. Zmocz gąbkę w zlewie i szoruj nią talerz, aż pasek nad nim się zapełni. Zanurzenie talerza w wodzie przyspiesza mycie.\n");
+        sb.Append("3. Odłóż czysty talerz na zielone pole <b>ODDAJ CZYSTE</b> - dostajesz <color=#7CFC7C>$").Append(dollarsPerPlate).Append("</color>, a co piąty z rzędu premię.\n\n");
 
         sb.Append("<b><color=#FFD24A>Żetony i gry</color></b>\n");
         sb.Append("• Drzwiami z kuchni wejdziesz do sali głównej. W kasie przy barze <b>BAR • ŻETONY</b> kupisz żetony (1 żeton = $1) i wymienisz je z powrotem na dolary.\n");
+        sb.Append("• <b>Automat</b> - złap wajchę przyciskiem chwytu i pociągnij ją w dół.\n");
         sb.Append("• W sali: automaty, ruletka i plinko. Po lewej pokój z kołem fortuny, a z niego w prawo pokój z crapsem (kości). ")
           .Append("Po prawej pokój z pokerem, za nim blackjack, a dalej baccarat. Na lewo od baru - wyścigi konne.\n");
         sb.Append("• Zaraz za drzwiami z kuchni stoi <b>drogowskaz</b> i <b>PLAN KASYNA</b> - pokażą ci drogę do każdej gry.\n");

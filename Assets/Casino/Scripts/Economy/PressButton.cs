@@ -4,7 +4,7 @@ using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 /// <summary>
-/// Generic VR push button: poke it or point and pull the trigger, then <see cref="onPressed"/> fires.
+/// Generic VR push button: poke it or point and pull the trigger (the grip works too), then <see cref="onPressed"/> fires.
 /// </summary>
 [RequireComponent(typeof(XRSimpleInteractable))]
 public class PressButton : MonoBehaviour
@@ -25,10 +25,24 @@ public class PressButton : MonoBehaviour
         if (buttonCap != null) capRestPosition = buttonCap.localPosition;
     }
 
-    void OnEnable() => interactable.selectEntered.AddListener(OnSelect);
-    void OnDisable() => interactable.selectEntered.RemoveListener(OnSelect);
+    void OnEnable()
+    {
+        interactable.selectEntered.AddListener(OnSelect);
+        interactable.activated.AddListener(OnTrigger);
+    }
 
-    void OnSelect(SelectEnterEventArgs args)
+    void OnDisable()
+    {
+        interactable.selectEntered.RemoveListener(OnSelect);
+        interactable.activated.RemoveListener(OnTrigger);
+    }
+
+    void OnSelect(SelectEnterEventArgs args) => Press();
+
+    // The trigger while pointing; already pressed when it is being held with the grip or poked.
+    void OnTrigger(ActivateEventArgs args) { if (!interactable.isSelected) Press(); }
+
+    void Press()
     {
         pressedUntil = Time.time + pressTime;
         onPressed?.Invoke();

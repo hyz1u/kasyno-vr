@@ -91,7 +91,7 @@ public class SlotMachine : MonoBehaviour, ICasinoGame
             progress[i] = results[i] * Step;
             ApplyRotation(i);
         }
-        Show("Zakład " + bet + " żet. - naciśnij SPIN", IdleColor);
+        Show("Zakład " + bet + " żet. - pociągnij wajchę", IdleColor);
     }
 
     /// <summary>Spins once if the machine is idle and the player can pay the bet.</summary>

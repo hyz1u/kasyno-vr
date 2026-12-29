@@ -22,7 +22,7 @@ public class HorseRace : MonoBehaviour, IBetTable, ICasinoGame
     {
         "Złota Strzała", "Wiatr Mazowsza", "Bursztynowy Grom", "Srebrna Grzywa", "Mgła nad Wisłą", "Dzielny Jasiek",
         "Iskra z Podhala", "Czarny Węgielek", "Szybki Bolek", "Rumak Tatrzański", "Huragan z Kaszub", "Promyk Słońca",
-        "Wesoła Klacz", "Pędziwiatr", "Kasztanowy Książę", "Błyskawica",
+        "Wesoła Klacz", "Pędziwiatr", "Kasztanowy Książę", "Błyskawica", "Osioł ze Shreka",
     };
 
     [Header("Race")]
@@ -68,7 +68,7 @@ public class HorseRace : MonoBehaviour, IBetTable, ICasinoGame
     [SerializeField] float rulesDistance = 2f;
     [SerializeField] Transform head;
 
-    const string RulesKey = "Casino_RacingRulesSeen";
+    const string RulesKey = "Casino_RacingPlayed";
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
     readonly string[] names = new string[HorseCount];
@@ -76,7 +76,8 @@ public class HorseRace : MonoBehaviour, IBetTable, ICasinoGame
     readonly int[] bets = new int[HorseCount];
     readonly List<string> winners = new List<string>();
     int stakeIndex = 1;
-    bool racing, showingRules;
+    bool racing;
+    RulesGuide rules;
     MaterialPropertyBlock block;
 
     int Stake => stakes[Mathf.Clamp(stakeIndex, 0, stakes.Length - 1)];
@@ -86,6 +87,7 @@ public class HorseRace : MonoBehaviour, IBetTable, ICasinoGame
 
     void Awake()
     {
+        rules = new RulesGuide(rulesPanel, RulesKey, playerSpot, rulesDistance, RulesText);
         if (head == null && Camera.main != null) head = Camera.main.transform;
         block = new MaterialPropertyBlock();
         if (raceCamera != null) raceCamera.enabled = false;
@@ -93,21 +95,17 @@ public class HorseRace : MonoBehaviour, IBetTable, ICasinoGame
         ShowBetting();
     }
 
-    void OnEnable() { if (rulesPanel != null) rulesPanel.Closed += OnRulesClosed; }
-    void OnDisable() { if (rulesPanel != null) rulesPanel.Closed -= OnRulesClosed; }
+    void OnEnable() { rules.Enable(); }
+    void OnDisable() { rules.Disable(); }
 
     void Update()
     {
-        if (head == null || playerSpot == null || rulesPanel == null || showingRules || rulesPanel.IsVisible) return;
-        if (PlayerPrefs.GetInt(RulesKey, 0) == 1) return;
-        Vector3 d = head.position - playerSpot.position;
-        d.y = 0f;
-        if (d.sqrMagnitude < rulesDistance * rulesDistance) ShowRules();
+        rules.Tick(head);
     }
 
     // ------------------------------------------------------------ buttons
 
-    public void OnRulesPressed() => ShowRules();
+    public void OnRulesPressed() => rules.Show();
 
     public void OnStakePressed()
     {
@@ -139,6 +137,7 @@ public class HorseRace : MonoBehaviour, IBetTable, ICasinoGame
         if (racing) { Popup("Wyścig trwa - zakłady są zamknięte."); return; }
         if (bets[spot] + Stake > maxBetPerHorse) { Popup("Na jednego konia możesz postawić najwyżej " + maxBetPerHorse + " żet."); return; }
         if (!TokenManager.TrySpend(Stake)) { Popup("Za mało żetonów!\nKup żetony w kasie przy barze."); return; }
+        rules.Played();
         bets[spot] += Stake;
         RefreshBetting();
     }
@@ -312,21 +311,18 @@ public class HorseRace : MonoBehaviour, IBetTable, ICasinoGame
         winners.Insert(0, (win + 1) + " " + names[win]);
         if (winners.Count > 3) winners.RemoveAt(winners.Count - 1);
 
+        // The only summary: on the big screen, large enough to read from the console.
         var sb = new StringBuilder();
-        sb.Append("<size=70%>ZWYCIĘZCA</size>\n<b><color=#FFD24A>").Append(win + 1).Append("  ").Append(names[win]).Append("</color></b>  <size=70%>kurs ")
-          .Append(OddsText(odds[win])).Append("</size>\n<size=60%>");
-        for (int place = 1; place < order.Count; place++) sb.Append(place + 1).Append(". ").Append(order[place] + 1).Append(' ').Append(names[order[place]]).Append("   ");
-        sb.Append("</size>\n");
+        sb.Append("<size=70%>ZWYCIĘZCA</size>\n<size=125%><b><color=#FFD24A>").Append(win + 1).Append("  ").Append(names[win]).Append("</color></b></size>  kurs ")
+          .Append(OddsText(odds[win])).Append("\n<size=62%>");
+        for (int place = 1; place < order.Count; place++)
+            sb.Append(place + 1).Append(". ").Append(names[order[place]]).Append(" (nr ").Append(order[place] + 1).Append(place % 2 == 0 || place == order.Count - 1 ? ")\n" : ")      ");
+        sb.Append("</size>");
         if (staked > 0)
-            sb.Append(paid > 0 ? "<color=#7CFC7C>Wygrywasz " + paid + " żet.</color>" : "<color=#FF8A7A>Twoje konie nie wygrały (-" + staked + " żet.)</color>");
+            sb.Append("<b>").Append(paid > 0 ? "<color=#7CFC7C>Wygrywasz " + paid + " żet." + (net > 0 ? "" : " (razem " + net + ")") + "</color>" : "<color=#FF8A7A>Bez wygranej (-" + staked + " żet.)</color>").Append("</b>");
         if (resultLabel != null) resultLabel.text = sb.ToString();
         if (resultUi != null) resultUi.SetActive(true);
 
-        var pop = new StringBuilder();
-        pop.Append("<size=75%>Wygrał koń nr ").Append(win + 1).Append("</size>\n<b>").Append(names[win]).Append("</b> <size=75%>(kurs ").Append(OddsText(odds[win])).Append(")</size>\n");
-        if (paid > 0) pop.Append("Wygrywasz <color=#FFD24A>").Append(paid).Append(" żet.</color>").Append(net > 0 ? "" : " <size=70%>(" + net + " na wszystkich zakładach)</size>");
-        else pop.Append("<size=85%>Bez wygranej (").Append(-staked).Append(" żet.)</size>");
-        Popup(pop.ToString(), 6f);
         if (net > 0) CasinoAudio.PlayRoundWon(transform.position + Vector3.up * 1.5f);
         for (int i = 0; i < HorseCount; i++) bets[i] = 0;
     }
@@ -334,21 +330,6 @@ public class HorseRace : MonoBehaviour, IBetTable, ICasinoGame
     void Popup(string text, float seconds = 3.5f) { if (popup != null) popup.Show(text, seconds); }
 
     // ------------------------------------------------------------ rules
-
-    void ShowRules()
-    {
-        if (rulesPanel == null) return;
-        showingRules = true;
-        rulesPanel.Show(RulesText());
-    }
-
-    void OnRulesClosed()
-    {
-        if (!showingRules) return;
-        showingRules = false;
-        PlayerPrefs.SetInt(RulesKey, 1);
-        PlayerPrefs.Save();
-    }
 
     string RulesText()
     {

@@ -33,7 +33,6 @@ static class WayfindingBuilder
         ("PLINKO", new Vector2(0f, 7.2f)),
         ("RULETKA", new Vector2(-4.1f, 3.35f)),
         ("KOŁO FORTUNY • CRAPS", new Vector2(-8f, -2f)),
-        ("AUTOMATY", new Vector2(-7.5f, -5.6f)),
     };
 
     const float BoardLength = 1.75f, BoardHeight = 0.17f, BoardTip = 0.16f, BoardTop = 2.72f, BoardStep = 0.2f;

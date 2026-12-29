@@ -1,10 +1,11 @@
 using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// Small odds table hanging above a controller. Visible only while the player stands
-/// near a <see cref="SlotMachine"/>; turns to face the headset like <see cref="WristWallet"/>.
+/// near a <see cref="SlotMachine"/>; any controller button closes it until the player comes to a machine again. Turns to face the headset like <see cref="WristWallet"/>.
 /// </summary>
 public class SlotOddsPanel : MonoBehaviour
 {
@@ -20,6 +21,8 @@ public class SlotOddsPanel : MonoBehaviour
     SlotMachine[] machines;
     SlotMachine shown;
     PanelFader fader;
+    InputAction closeAction;
+    float shownAt;
 
     void Awake()
     {
@@ -29,7 +32,18 @@ public class SlotOddsPanel : MonoBehaviour
         machines = FindObjectsByType<SlotMachine>();
         fader = GetComponent<PanelFader>();
         if (fader == null) fader = gameObject.AddComponent<PanelFader>();
+        closeAction = FloatingPanel.AnyButtonAction();
         fader.Show(false, instant: true);
+    }
+
+    void OnEnable() { closeAction.performed += OnClosePressed; closeAction.Enable(); }
+    void OnDisable() { closeAction.performed -= OnClosePressed; closeAction.Disable(); }
+    void OnDestroy() => closeAction?.Dispose();
+
+    void OnClosePressed(InputAction.CallbackContext ctx)
+    {
+        if (!fader.Target || Time.time - shownAt < 0.5f || !ctx.ReadValueAsButton()) return;
+        fader.Show(false); // "shown" stays set, so the table does not come back at the same machine
     }
 
     void LateUpdate()
@@ -41,6 +55,7 @@ public class SlotOddsPanel : MonoBehaviour
             shown = nearest;
             // Keep the old text while it fades out; swap it only when there is a new machine.
             if (shown != null && label != null) label.text = OddsText(shown);
+            shownAt = Time.time;
             fader.Show(shown != null);
         }
         if (!fader.IsShowing) return; // keep following the hand while fading out
@@ -117,7 +132,7 @@ public class SlotOddsPanel : MonoBehaviour
         }
 
         sb.Append("<size=85%><color=").Append(Gold).Append(">szansa na wygraną: ").Append(Percent(machine.WinChance())).Append("</color></size>\n");
-        sb.Append("<size=68%><color=").Append(Grey).Append(">średni zwrot (RTP): ").Append(Percent(machine.Rtp())).Append("</color></size>");
+        sb.Append("<size=68%><color=").Append(Grey).Append(">średni zwrot (RTP): ").Append(Percent(machine.Rtp())).Append("\nDowolny przycisk - zamknij</color></size>");
         return sb.ToString();
     }
 

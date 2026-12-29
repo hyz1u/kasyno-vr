@@ -73,7 +73,7 @@ public class RouletteTable : MonoBehaviour, IBetTable, ICasinoGame
     [Tooltip("Headset camera; falls back to Camera.main.")]
     [SerializeField] Transform head;
 
-    const string RulesKey = "Casino_RouletteRulesSeen";
+    const string RulesKey = "Casino_RoulettePlayed";
 
     readonly int[] stakes = new int[SpotCount];
     readonly int[] lastStakes = new int[SpotCount];
@@ -82,7 +82,8 @@ public class RouletteTable : MonoBehaviour, IBetTable, ICasinoGame
     Transform chipHolder, dolly;
     int chipIndex = 1;
     float rotorAngle, wheelBoost;
-    bool spinning, showingRules;
+    bool spinning;
+    RulesGuide rules;
     bool ballInPocket;
     float ballPocketAngle;
     string status = "Postaw zakłady i naciśnij KRĘĆ.";
@@ -145,6 +146,7 @@ public class RouletteTable : MonoBehaviour, IBetTable, ICasinoGame
 
     void Awake()
     {
+        rules = new RulesGuide(rulesPanel, RulesKey, playerSpot, rulesDistance, RulesText);
         if (head == null && Camera.main != null) head = Camera.main.transform;
         chipHolder = new GameObject("Chips").transform;
         chipHolder.SetParent(transform, false);
@@ -158,13 +160,13 @@ public class RouletteTable : MonoBehaviour, IBetTable, ICasinoGame
 
     void OnEnable()
     {
-        if (rulesPanel != null) rulesPanel.Closed += OnRulesClosed;
+        rules.Enable();
         TokenManager.TokensChanged += OnTokensChanged;
     }
 
     void OnDisable()
     {
-        if (rulesPanel != null) rulesPanel.Closed -= OnRulesClosed;
+        rules.Disable();
         TokenManager.TokensChanged -= OnTokensChanged;
     }
 
@@ -177,11 +179,7 @@ public class RouletteTable : MonoBehaviour, IBetTable, ICasinoGame
         if (ballInPocket) PlaceBall(rotorAngle + ballPocketAngle, pocketRadius, pocketHeight + ballRadius);
 
         // First visit: explain how to play.
-        if (head == null || playerSpot == null || rulesPanel == null || showingRules || rulesPanel.IsVisible) return;
-        if (PlayerPrefs.GetInt(RulesKey, 0) == 1) return;
-        Vector3 d = head.position - playerSpot.position;
-        d.y = 0f;
-        if (d.sqrMagnitude < rulesDistance * rulesDistance) ShowRules();
+        rules.Tick(head);
     }
 
     // ------------------------------------------------------------ buttons
@@ -217,13 +215,14 @@ public class RouletteTable : MonoBehaviour, IBetTable, ICasinoGame
         foreach (int s in lastStakes) total += s;
         if (total == 0) { Popup("Nie ma jeszcze poprzednich zakładów."); return; }
         if (!TokenManager.TrySpend(total)) { Popup("Za mało żetonów, żeby powtórzyć zakłady (" + total + " żet.)."); return; }
+        rules.Played();
         for (int i = 0; i < SpotCount; i++) stakes[i] += lastStakes[i];
         HideDolly();
         RebuildAllChips();
         SetStatus("Powtórzono zakłady: " + total + " żet.");
     }
 
-    public void OnRulesPressed() => ShowRules();
+    public void OnRulesPressed() => rules.Show();
 
     /// <summary>Puts one chip of the selected value on a field.</summary>
     public void PlaceBet(int spot)
@@ -233,6 +232,7 @@ public class RouletteTable : MonoBehaviour, IBetTable, ICasinoGame
         int chip = ChipValue;
         if (stakes[spot] + chip > maxBetPerSpot) { Popup("Na jedno pole możesz postawić najwyżej " + maxBetPerSpot + " żet."); return; }
         if (!TokenManager.TrySpend(chip)) { Popup("Za mało żetonów!\nKup żetony w kasie przy barze."); return; }
+        rules.Played();
         stakes[spot] += chip;
         HideDolly();
         RebuildChips(spot);
@@ -461,21 +461,6 @@ public class RouletteTable : MonoBehaviour, IBetTable, ICasinoGame
     void Popup(string text, float seconds = 3.5f)
     {
         if (popup != null) popup.Show(text, seconds);
-    }
-
-    void ShowRules()
-    {
-        if (rulesPanel == null) return;
-        showingRules = true;
-        rulesPanel.Show(RulesText());
-    }
-
-    void OnRulesClosed()
-    {
-        if (!showingRules) return;
-        showingRules = false;
-        PlayerPrefs.SetInt(RulesKey, 1);
-        PlayerPrefs.Save();
     }
 
     string RulesText()

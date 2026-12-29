@@ -55,11 +55,18 @@ public class FloatingPanel : MonoBehaviour
         if (head == null && Camera.main != null) head = Camera.main.transform;
         if (closable)
         {
-            // Pass-through: every control fires on its own, so a second button works while another is held.
-            closeAction = new InputAction("Close Panel", InputActionType.PassThrough);
-            foreach (var path in CloseBindings) closeAction.AddBinding(path);
+            closeAction = AnyButtonAction();
         }
         SetChildrenActive(false);
+    }
+
+    /// <summary>An action that fires for any controller button. The caller enables and disposes it.</summary>
+    public static InputAction AnyButtonAction()
+    {
+        // Pass-through: every control fires on its own, so a second button works while another is held.
+        var action = new InputAction("Any Button", InputActionType.PassThrough);
+        foreach (var path in CloseBindings) action.AddBinding(path);
+        return action;
     }
 
     void OnEnable()

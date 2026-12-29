@@ -364,12 +364,12 @@ static class CasinoBuild
         Undo.RegisterCreatedObjectUndo(sign, "Szyld");
     }
 
-    /// <summary>Copy of the slot machine's SPIN button (poke + ray interaction), wired to <paramref name="action"/>.</summary>
+    /// <summary>Copy of the push button prefab (poke + ray interaction), wired to <paramref name="action"/>.</summary>
     public static PressButton Button(Transform parent, string name, Vector3 localPos, float scale, Material capMaterial, UnityAction action)
     {
-        var slotButton = Object.FindAnyObjectByType<SlotMachineButton>(FindObjectsInactive.Include);
-        if (slotButton == null) { Debug.LogWarning("[Casino] Brak przycisku SPIN automatu do skopiowania."); return null; }
-        var go = Object.Instantiate(slotButton.gameObject, parent);
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Casino/Prefabs/SlotSpinButton.prefab");
+        if (prefab == null) { Debug.LogWarning("[Casino] Brak prefabu przycisku SlotSpinButton."); return null; }
+        var go = Object.Instantiate(prefab, parent);
         go.name = name;
         go.transform.localPosition = localPos;
         go.transform.localRotation = Quaternion.identity;
@@ -480,6 +480,10 @@ static class CasinoBuild
     /// <summary>Panel for the poker end-of-hand summary, closed with any controller button or after a timeout.</summary>
     public static FloatingPanel ResultPanel() =>
         Panel("Result Panel", new Vector2(0.78f, 0.62f), 0.9f, -0.05f, true, TextAlignmentOptions.TopLeft, 0.42f);
+
+    /// <summary>Result of a craps roll: close to the eyes, large text, hides by itself or with any button.</summary>
+    public static FloatingPanel CrapsResultPanel() =>
+        Panel("Craps Result Panel", new Vector2(0.72f, 0.4f), 0.65f, -0.02f, true, TextAlignmentOptions.Center, 0.45f);
 
     /// <summary>Wall-mounted glass board with a thin gold frame and a text label.</summary>
     public static TMP_Text WallBoard(string name, Transform parent, Vector3 localCenter, Vector2 size, string title)

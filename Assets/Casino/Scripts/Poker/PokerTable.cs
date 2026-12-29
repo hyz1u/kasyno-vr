@@ -86,7 +86,8 @@ public class PokerTable : MonoBehaviour, ICasinoGame
     // The player's chips for this hand, fixed when it is dealt: tokens bought meanwhile do not join the hand, and
     // tokens spent or cashed out meanwhile do not make the player all-in for free (a call they cannot pay folds).
     int humanStack;
-    bool handRunning, awaitingPlayer, showingRules;
+    bool handRunning, awaitingPlayer;
+    RulesGuide rules;
     bool sessionActive; // the player has dealt at least one hand since walking up to the table
     PokerMove? playerMove;
     Seat toAct;
@@ -96,10 +97,11 @@ public class PokerTable : MonoBehaviour, ICasinoGame
     string VariantName => Omaha ? "Omaha Hold'em" : "Texas Hold'em";
     public string GameTitle => "Poker " + VariantName;
     public bool RoundInProgress => handRunning;
-    string RulesKey => "Casino_PokerRulesSeen_" + variant;
+    string RulesKey => "Casino_PokerPlayed_" + variant;
 
     void Awake()
     {
+        rules = new RulesGuide(rulesPanel, RulesKey, playerSpot, rulesDistance, RulesText);
         if (head == null && Camera.main != null) head = Camera.main.transform;
         cardHolder = new GameObject("Cards").transform;
         cardHolder.SetParent(transform, false);
@@ -116,13 +118,13 @@ public class PokerTable : MonoBehaviour, ICasinoGame
 
     void OnEnable()
     {
-        if (rulesPanel != null) rulesPanel.Closed += OnRulesClosed;
+        rules.Enable();
         TokenManager.TokensChanged += OnTokensChanged;
     }
 
     void OnDisable()
     {
-        if (rulesPanel != null) rulesPanel.Closed -= OnRulesClosed;
+        rules.Disable();
         TokenManager.TokensChanged -= OnTokensChanged;
     }
 
@@ -141,9 +143,7 @@ public class PokerTable : MonoBehaviour, ICasinoGame
             RefreshLabels();
         }
 
-        // First visit to this variant: explain the rules.
-        if (rulesPanel == null || showingRules || rulesPanel.IsVisible || PlayerPrefs.GetInt(RulesKey, 0) == 1) return;
-        if (sqr < rulesDistance * rulesDistance) ShowRules();
+        rules.Tick(head);
     }
 
     /// <summary>About as many tokens as the player has now, so the bots cannot simply outlast a short stack.</summary>
@@ -165,27 +165,12 @@ public class PokerTable : MonoBehaviour, ICasinoGame
     public void OnFoldPressed() => PlayerChoose(PokerMove.Fold);
     public void OnCallPressed() => PlayerChoose(PokerMove.CheckCall);
     public void OnRaisePressed() => PlayerChoose(PokerMove.Raise);
-    public void OnRulesPressed() => ShowRules();
+    public void OnRulesPressed() => rules.Show();
 
     void PlayerChoose(PokerMove move)
     {
         if (awaitingPlayer) playerMove = move;
         else if (!handRunning) Popup("Najpierw naciśnij ROZDAJ.");
-    }
-
-    void ShowRules()
-    {
-        if (rulesPanel == null) return;
-        showingRules = true;
-        rulesPanel.Show(RulesText());
-    }
-
-    void OnRulesClosed()
-    {
-        if (!showingRules) return;
-        showingRules = false;
-        PlayerPrefs.SetInt(RulesKey, 1);
-        PlayerPrefs.Save();
     }
 
     // ------------------------------------------------------------ hand flow
@@ -198,6 +183,7 @@ public class PokerTable : MonoBehaviour, ICasinoGame
             yield break;
         }
         handRunning = true;
+        rules.Played();
         humanStack = TokenManager.Tokens;
 
         ClearTable();

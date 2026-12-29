@@ -14,9 +14,8 @@ static class SlotMachineBuilder
 {
     const string RootName = "Slot Machines";
     const string OldMachine = "Slot Machine";
-    const string ButtonPrefab = "Assets/Casino/Prefabs/SlotSpinButton.prefab";
     const string BodyFolder = "Assets/Casino/Materials/Slots";
-    const float TargetRtp = 0.92f;
+    const float TargetRtp = 0.97f;
 
     // Cabinet layout (local space, front faces -Z, origin on the floor under the middle of the front).
     const float ReelPitch = 0.15f, ReelRadius = 0.12f, ReelY = 1.30f, WindowH = 0.22f;
@@ -58,9 +57,6 @@ static class SlotMachineBuilder
         if (AssetDatabase.LoadAssetAtPath<TMP_SpriteAsset>(SlotArtGenerator.SpriteAssetPath) == null)
             SlotArtGenerator.GenerateAll();
 
-        var buttonPrefab = EnsureButtonPrefab();
-        if (buttonPrefab == null) { Debug.LogError("[Casino] Brak przycisku SPIN do skopiowania."); return; }
-
         Undo.IncrementCurrentGroup();
         int group = Undo.GetCurrentGroup();
         foreach (var name in new[] { RootName, OldMachine })
@@ -75,7 +71,7 @@ static class SlotMachineBuilder
         for (int i = 0; i < Spots.Length; i++)
         {
             var (pos, rotY, p) = Spots[i];
-            var machine = BuildMachine(root, Presets[p], pos, rotY, buttonPrefab, i);
+            var machine = BuildMachine(root, Presets[p], pos, rotY, i);
             log.Add(Presets[p].name + " " + machine.Rtp().ToString("P0"));
         }
 
@@ -88,26 +84,7 @@ static class SlotMachineBuilder
         Debug.Log("[Casino] Zbudowano " + Spots.Length + " automatów: " + string.Join(", ", log) + ". Zapisz scenę.", root);
     }
 
-    /// <summary>The SPIN button (poke + ray) is copied from the original machine once and kept as a prefab.</summary>
-    static GameObject EnsureButtonPrefab()
-    {
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ButtonPrefab);
-        if (prefab != null) return prefab;
-        var source = Object.FindAnyObjectByType<SlotMachineButton>(FindObjectsInactive.Include);
-        if (source == null) return null;
-        EnsureFolder("Assets/Casino/Prefabs");
-        var copy = Object.Instantiate(source.gameObject);
-        copy.name = "Slot Spin Button";
-        copy.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-        var so = new SerializedObject(copy.GetComponent<SlotMachineButton>());
-        so.FindProperty("machine").objectReferenceValue = null;
-        so.ApplyModifiedPropertiesWithoutUndo();
-        prefab = PrefabUtility.SaveAsPrefabAsset(copy, ButtonPrefab);
-        Object.DestroyImmediate(copy);
-        return prefab;
-    }
-
-    static SlotMachine BuildMachine(Transform parent, Preset preset, Vector3 pos, float rotY, GameObject buttonPrefab, int index)
+    static SlotMachine BuildMachine(Transform parent, Preset preset, Vector3 pos, float rotY, int index)
     {
         int n = preset.reels;
         float windowW = n * ReelPitch + 0.02f;
@@ -145,7 +122,7 @@ static class SlotMachineBuilder
         // Thin gold strips on the two front corners (centred on the edge, so no face lies on a panel face).
         Box("Edge_L", cab, new Vector3(-w / 2f, 0.94f, FrontZ), new Vector3(0.016f, 1.72f, 0.016f), gold, false, true);
         Box("Edge_R", cab, new Vector3(w / 2f, 0.94f, FrontZ), new Vector3(0.016f, 1.72f, 0.016f), gold, false, true);
-        // Solid cabinet for the player's body; it stops behind the button deck so it never blocks the controller ray to SPIN.
+        // Solid cabinet for the player's body; it stops behind the deck and beside the lever.
         var collider = m.gameObject.AddComponent<BoxCollider>();
         collider.center = new Vector3(0f, 1.05f, (FrontZ + Depth) / 2f);
         collider.size = new Vector3(w + 0.04f, 2.1f, Depth - FrontZ);
@@ -201,7 +178,7 @@ static class SlotMachineBuilder
             marker.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
         }
 
-        // ---- labels: result line above the window, bet and SPIN on the deck
+        // ---- labels: result line above the window, bet and how to play on the deck
         var displays = Group("Displays", m);
         var result = Text("Result", displays, new Vector3(0f, topY + 0.09f, FrontZ - 0.006f), Quaternion.identity, new Vector2(w - 0.12f, 0.1f),
                           0.55f, Color.white, TextAlignmentOptions.Center, "");
@@ -210,17 +187,24 @@ static class SlotMachineBuilder
         var betLabel = Text("Bet_Text", displays, new Vector3(-w / 2f + 0.2f, DeckY + 0.002f, -0.22f), flat, new Vector2(0.34f, 0.08f),
                             0.6f, new Color(0.05f, 0.03f, 0.01f), TextAlignmentOptions.Center, "ZAKŁAD " + preset.bet + " ŻET.");
         betLabel.enableAutoSizing = true; betLabel.fontSizeMin = 0.1f; betLabel.fontStyle = FontStyles.Bold;
-        float buttonX = w / 2f - 0.13f;
-        var spinLabel = Text("Spin_Text", displays, new Vector3(buttonX, DeckY + 0.002f, -0.3f), flat, new Vector2(0.16f, 0.05f),
-                             0.3f, new Color(0.1f, 0.06f, 0.02f), TextAlignmentOptions.Center, "SPIN");
-        spinLabel.fontStyle = FontStyles.Bold;
+        var spinLabel = Text("Spin_Text", displays, new Vector3(w / 2f - 0.17f, DeckY + 0.002f, -0.22f), flat, new Vector2(0.28f, 0.08f),
+                             0.6f, new Color(0.05f, 0.03f, 0.01f), TextAlignmentOptions.Center, "POCIĄGNIJ WAJCHĘ");
+        spinLabel.enableAutoSizing = true; spinLabel.fontSizeMin = 0.1f; spinLabel.fontStyle = FontStyles.Bold;
 
-        // ---- spin button
-        var button = (GameObject)PrefabUtility.InstantiatePrefab(buttonPrefab, m);
-        button.name = "Spin Button";
-        button.transform.localPosition = new Vector3(buttonX, DeckY, -0.2f);
-        button.transform.localRotation = Quaternion.identity;
-        button.transform.localScale = Vector3.one * 1.2f;
+        // ---- pull lever on the right side of the cabinet
+        const float leverLength = 0.3f;
+        var leverRoot = Group("Lever", m);
+        leverRoot.localPosition = new Vector3(w / 2f + 0.075f, 1.16f, -0.1f);
+        Box("Lever_Mount", leverRoot, new Vector3(-0.045f, 0f, 0f), new Vector3(0.06f, 0.18f, 0.13f), gold, false, true, false);
+        Cylinder("Lever_Hub", leverRoot, Vector3.zero, Quaternion.Euler(0f, 0f, 90f), new Vector3(0.08f, 0.028f, 0.08f), chrome);
+        var arm = Group("Arm", leverRoot);
+        Cylinder("Rod", arm, new Vector3(0f, leverLength / 2f, 0f), Quaternion.identity, new Vector3(0.022f, leverLength / 2f, 0.022f), chrome);
+        var ball = Sphere("Ball", arm, new Vector3(0f, leverLength, 0f), Vector3.one * 0.08f, ColorMaterial(BodyFolder, "Slot_LeverBall", new Color(0.8f, 0.03f, 0.04f), 0.9f));
+        var hold = arm.gameObject.AddComponent<CapsuleCollider>(); // generous, easy to take hold of
+        hold.center = new Vector3(0f, leverLength * 0.7f, 0f);
+        hold.height = leverLength * 0.8f + 0.1f;
+        hold.radius = 0.06f;
+        var lever = leverRoot.gameObject.AddComponent<SlotLever>();
 
         // ---- components
         var machine = m.gameObject.AddComponent<SlotMachine>();
@@ -251,9 +235,12 @@ static class SlotMachineBuilder
         machine.TuneTripleChance(TargetRtp);
         machine.BuildSymbols();
 
-        var btn = new SerializedObject(button.GetComponent<SlotMachineButton>());
-        btn.FindProperty("machine").objectReferenceValue = machine;
-        btn.ApplyModifiedPropertiesWithoutUndo();
+        var leverSo = new SerializedObject(lever);
+        leverSo.FindProperty("machine").objectReferenceValue = machine;
+        leverSo.FindProperty("arm").objectReferenceValue = arm;
+        leverSo.FindProperty("ball").objectReferenceValue = ball.GetComponent<Renderer>();
+        leverSo.FindProperty("armLength").floatValue = leverLength;
+        leverSo.ApplyModifiedPropertiesWithoutUndo();
 
         var lights = m.gameObject.AddComponent<SlotMachineLights>();
         var lso = new SerializedObject(lights);

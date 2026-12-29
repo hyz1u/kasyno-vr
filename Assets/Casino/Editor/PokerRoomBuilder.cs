@@ -92,16 +92,16 @@ static class PokerRoomBuilder
     [MenuItem("Casino/Pokaż ponownie zasady gier (reset)")]
     static void ResetRules()
     {
-        PlayerPrefs.DeleteKey("Casino_PokerRulesSeen_" + PokerTable.Variant.TexasHoldem);
-        PlayerPrefs.DeleteKey("Casino_PokerRulesSeen_" + PokerTable.Variant.OmahaHoldem);
-        PlayerPrefs.DeleteKey("Casino_BlackjackRulesSeen_" + BlackjackTable.Variant.Classic);
-        PlayerPrefs.DeleteKey("Casino_BlackjackRulesSeen_" + BlackjackTable.Variant.European);
-        PlayerPrefs.DeleteKey("Casino_RouletteRulesSeen");
-        PlayerPrefs.DeleteKey("Casino_BaccaratRulesSeen_" + BaccaratTable.Variant.PuntoBanco);
-        PlayerPrefs.DeleteKey("Casino_BaccaratRulesSeen_" + BaccaratTable.Variant.CheminDeFer);
-        PlayerPrefs.DeleteKey("Casino_CrapsRulesSeen");
-        PlayerPrefs.DeleteKey("Casino_PlinkoRulesSeen");
-        PlayerPrefs.DeleteKey("Casino_RacingRulesSeen");
+        PlayerPrefs.DeleteKey("Casino_PokerPlayed_" + PokerTable.Variant.TexasHoldem);
+        PlayerPrefs.DeleteKey("Casino_PokerPlayed_" + PokerTable.Variant.OmahaHoldem);
+        PlayerPrefs.DeleteKey("Casino_BlackjackPlayed_" + BlackjackTable.Variant.Classic);
+        PlayerPrefs.DeleteKey("Casino_BlackjackPlayed_" + BlackjackTable.Variant.European);
+        PlayerPrefs.DeleteKey("Casino_RoulettePlayed");
+        PlayerPrefs.DeleteKey("Casino_BaccaratPlayed_" + BaccaratTable.Variant.PuntoBanco);
+        PlayerPrefs.DeleteKey("Casino_BaccaratPlayed_" + BaccaratTable.Variant.CheminDeFer);
+        PlayerPrefs.DeleteKey("Casino_CrapsPlayed");
+        PlayerPrefs.DeleteKey("Casino_PlinkoPlayed");
+        PlayerPrefs.DeleteKey("Casino_RacingPlayed");
         PlayerPrefs.Save();
         Debug.Log("[Casino] Zasady wszystkich gier stołowych pokażą się znowu przy pierwszym podejściu do stołu.");
     }

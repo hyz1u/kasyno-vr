@@ -66,11 +66,15 @@ static class LocomotionBuilder
         var provider = origin.GetComponentInChildren<TeleportationProvider>(true);
         if (provider != null && !(provider is CasinoTeleportationProvider))
         {
-            // Swap the script in place: everything that referenced the provider keeps its reference.
-            var so = new SerializedObject(provider);
-            so.FindProperty("m_Script").objectReferenceValue = AssetDatabase.LoadAssetAtPath<MonoScript>("Assets/Casino/Scripts/Locomotion/CasinoTeleportationProvider.cs");
-            so.ApplyModifiedProperties();
-            provider = origin.GetComponentInChildren<TeleportationProvider>(true);
+            // The rig is a prefab instance: Unity does not save a swapped m_Script there (it came back as the plain
+            // provider after reopening the project), so the component is replaced. Nothing references it directly.
+            var go = provider.gameObject;
+            var mediator = provider.mediator;
+            int priority = provider.transformationPriority;
+            Undo.DestroyObjectImmediate(provider);
+            provider = Undo.AddComponent<CasinoTeleportationProvider>(go);
+            provider.mediator = mediator;
+            provider.transformationPriority = priority;
             log.Add("provider teleportu: blink/dash");
         }
         if (provider is CasinoTeleportationProvider casino)
@@ -93,6 +97,13 @@ static class LocomotionBuilder
         if (snap != null) { Undo.RecordObject(snap, "Teleportacja"); snap.turnAmount = 45f; snap.enableTurnAround = true; }
 
         if (origin.GetComponent<LocomotionPreferences>() == null) Undo.AddComponent<LocomotionPreferences>(origin.gameObject);
+
+        // The trigger presses what the ray points at (buttons, betting fields); the grip holds things.
+        foreach (var hand in origin.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>(true))
+        {
+            Undo.RecordObject(hand, "Spust");
+            hand.allowHoveredActivate = true;
+        }
 
         // The teleport arc: only the Teleport layer, and a little more reach.
         foreach (var ray in origin.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.XRRayInteractor>(true))

@@ -233,8 +233,8 @@ static class RacingRoomBuilder
 
         // ---- result
         var resultUi = Group("Result UI", screenRoot);
-        Rect("Result Panel", resultUi, 0f, -0.45f, 5.6f, 1.7f, 0.014f, dark);
-        var result = Label("Result", resultUi, 0f, -0.45f, 5.3f, 1.5f, 0.018f, 1.6f, white, TextAlignmentOptions.Center, "");
+        Rect("Result Panel", resultUi, 0f, -0.61f, 6.8f, 1.7f, 0.014f, GlassMaterial(true)); // the same glass as the other summaries
+        var result = Label("Result", resultUi, 0f, -0.61f, 6.5f, 1.6f, 0.018f, 3.2f, white, TextAlignmentOptions.Center, "");
 
         so.FindProperty("screen").objectReferenceValue = screenQuad.GetComponent<Renderer>();
         so.FindProperty("bettingMaterial").objectReferenceValue = bettingMat;

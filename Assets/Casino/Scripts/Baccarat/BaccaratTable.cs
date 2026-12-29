@@ -74,14 +74,15 @@ public class BaccaratTable : MonoBehaviour, ICasinoGame
     Transform holder;
     int betIndex = 1;
     int bankHolder; // Chemin de fer: the bot holding the bank
-    bool handRunning, showingRules, awaitingChoice;
+    bool handRunning, awaitingChoice;
+    RulesGuide rules;
     bool? drawChoice;
 
     bool Chemin => variant == Variant.CheminDeFer;
     string VariantName => Chemin ? "Chemin de fer" : "Punto Banco";
     public string GameTitle => "Baccarat " + VariantName;
     public bool RoundInProgress => handRunning || stakes[0] + stakes[1] + stakes[2] > 0;
-    string RulesKey => "Casino_BaccaratRulesSeen_" + variant;
+    string RulesKey => "Casino_BaccaratPlayed_" + variant;
     int Bet => betSizes[Mathf.Clamp(betIndex, 0, betSizes.Length - 1)];
 
     // ------------------------------------------------------------ card values
@@ -125,6 +126,7 @@ public class BaccaratTable : MonoBehaviour, ICasinoGame
 
     void Awake()
     {
+        rules = new RulesGuide(rulesPanel, RulesKey, playerSpot, rulesDistance, RulesText);
         if (head == null && Camera.main != null) head = Camera.main.transform;
         holder = new GameObject("Cards").transform;
         holder.SetParent(transform, false);
@@ -134,21 +136,17 @@ public class BaccaratTable : MonoBehaviour, ICasinoGame
         for (int i = 0; i < botLabels.Length; i++) SetBotLabel(i, "");
     }
 
-    void OnEnable() { if (rulesPanel != null) rulesPanel.Closed += OnRulesClosed; }
-    void OnDisable() { if (rulesPanel != null) rulesPanel.Closed -= OnRulesClosed; }
+    void OnEnable() { rules.Enable(); }
+    void OnDisable() { rules.Disable(); }
 
     void Update()
     {
-        if (head == null || playerSpot == null || rulesPanel == null || showingRules || rulesPanel.IsVisible) return;
-        if (PlayerPrefs.GetInt(RulesKey, 0) == 1) return;
-        Vector3 d = head.position - playerSpot.position;
-        d.y = 0f;
-        if (d.sqrMagnitude < rulesDistance * rulesDistance) ShowRules();
+        rules.Tick(head);
     }
 
     // ------------------------------------------------------------ buttons
 
-    public void OnRulesPressed() => ShowRules();
+    public void OnRulesPressed() => rules.Show();
 
     public void OnBetSizePressed()
     {
@@ -178,6 +176,7 @@ public class BaccaratTable : MonoBehaviour, ICasinoGame
         if (Chemin)
         {
             if (!TokenManager.TrySpend(Bet)) { Popup("Za mało żetonów!\nStawka to " + Bet + " żet.\nKup żetony w kasie przy barze."); return; }
+            rules.Played();
             stakes[BetPlayer] = Bet;
             RebuildChips();
         }
@@ -195,6 +194,7 @@ public class BaccaratTable : MonoBehaviour, ICasinoGame
         int bet = Bet;
         if (stakes[area] + bet > maxBetPerArea) { Popup("Na jedno pole możesz postawić najwyżej " + maxBetPerArea + " żet."); return; }
         if (!TokenManager.TrySpend(bet)) { Popup("Za mało żetonów!\nKup żetony w kasie przy barze."); return; }
+        rules.Played();
         stakes[area] += bet;
         RebuildChips();
         SetStatus("Na " + BetNames[area] + ": " + stakes[area] + " żet.  <size=80%>Naciśnij ROZDAJ.</size>");
@@ -425,21 +425,6 @@ public class BaccaratTable : MonoBehaviour, ICasinoGame
     static string StripTags(string s) => System.Text.RegularExpressions.Regex.Replace(s, "<.*?>", "");
 
     // ------------------------------------------------------------ rules
-
-    void ShowRules()
-    {
-        if (rulesPanel == null) return;
-        showingRules = true;
-        rulesPanel.Show(RulesText());
-    }
-
-    void OnRulesClosed()
-    {
-        if (!showingRules) return;
-        showingRules = false;
-        PlayerPrefs.SetInt(RulesKey, 1);
-        PlayerPrefs.Save();
-    }
 
     string RulesText()
     {
